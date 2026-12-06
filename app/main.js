@@ -153,13 +153,13 @@ async function loadBoards() {
   for (const r of roles || []) S.roles[r.board_id] = r.role;
 }
 
-async function postKeyAndUnwrap() {
+async function postKeyAndUnwrap(force) {
   const wpath = `w-${S.UID}-${S.id.fp}`;
   const kpath = `k-${S.UID}-${S.id.fp}`;
   S.keys = {};
   for (const b of S.boards) {
     const have = await filesLike(b.id, `w-${S.UID}-%`);
-    if (!have.some((h) => h.path === wpath)) await put(b.id, wpath, S.id.pubB64);
+    if (force || !have.some((h) => h.path === wpath)) await put(b.id, wpath, S.id.pubB64);
     const k = await bodies(b.id, [kpath]);
     if (k[0]) {
       try { S.keys[b.id] = await C.unwrap(k[0].data, S.id.priv, b.id); } catch (_) { /* stale wrap */ }
@@ -174,7 +174,22 @@ function showWaiting() {
     note('On your iPhone or iPad, open FlightBoard or StandsBoard → Profile/Me → Account → Web dashboard – approve a browser. Approve only if the app shows this code:'),
     el('div', { class: 'code' }, codeOf(S.id.fp)),
     note(missing.length ? 'Waiting for: ' + missing.join(', ') : ''),
-    note('This page checks every few seconds.')));
+    note('This page checks every few seconds.'),
+    resendButton()));
+}
+
+function resendButton() {
+  const status = el('p', { class: 'note' }, '');
+  const btn = el('button', { class: 'secondary', onclick: async () => {
+    btn.disabled = true; status.textContent = 'Sending…'; status.className = 'note';
+    try {
+      await postKeyAndUnwrap(true);
+      status.textContent = 'Sent again. In the app, sync, then open Web dashboard – approve a browser.';
+      status.className = 'ok';
+    } catch (e) { status.textContent = 'Couldn\'t send: ' + (e.message || e); status.className = 'warn'; }
+    setTimeout(() => { btn.disabled = false; }, 5000);
+  } }, 'Send request again');
+  return el('div', {}, btn, status);
 }
 
 async function start(session) {
