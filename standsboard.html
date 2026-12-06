@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c09">
+<title>StandsBoard – BoardsSuite</title>
+<meta name="description" content="For instructor and standardization pilots. These are the same tabs you see in the app.">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/site.css">
+</head>
+<body style="--app:#f0a830">
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
+    <nav aria-label="Main">
+      <a href="/flightboard">FlightBoard</a>
+      <a href="/standsboard" aria-current="page">StandsBoard</a>
+      <a href="/support">Support</a>
+      <a href="/privacy">Privacy</a>
+      <a class="btn" href="/app/">Open dashboard</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="page-head app-head wrap">
+    <img src="/img/standsboard-256.png" alt="">
+    <div>
+      <h1>StandsBoard</h1>
+      <p>For instructor and standardization pilots. These are the same tabs you see in the app.</p>
+    </div>
+  </section>
+  <section class="wrap apptabs">
+    <div class="tablist" role="tablist" aria-label="StandsBoard tabs">
+      <button role="tab" id="t-0" aria-controls="p-0" aria-selected="true" tabindex="0">Planner</button>
+      <button role="tab" id="t-1" aria-controls="p-1" aria-selected="false" tabindex="-1">Progression</button>
+      <button role="tab" id="t-2" aria-controls="p-2" aria-selected="false" tabindex="-1">No-Notice</button>
+      <button role="tab" id="t-3" aria-controls="p-3" aria-selected="false" tabindex="-1">Currency</button>
+      <span class="more" aria-hidden="true">More</span>
+      <button role="tab" id="t-4" aria-controls="p-4" aria-selected="false" tabindex="-1">Gradeslips</button>
+      <button role="tab" id="t-5" aria-controls="p-5" aria-selected="false" tabindex="-1">Roster</button>
+      <button role="tab" id="t-6" aria-controls="p-6" aria-selected="false" tabindex="-1">Qualifications</button>
+      <button role="tab" id="t-7" aria-controls="p-7" aria-selected="false" tabindex="-1">Uploads</button>
+      <button role="tab" id="t-8" aria-controls="p-8" aria-selected="false" tabindex="-1">Write-ups</button>
+      <button role="tab" id="t-9" aria-controls="p-9" aria-selected="false" tabindex="-1">After Action Reviews</button>
+      <button role="tab" id="t-10" aria-controls="p-10" aria-selected="false" tabindex="-1">Profile and Settings</button>
+      <button role="tab" id="t-11" aria-controls="p-11" aria-selected="false" tabindex="-1">Help</button>
+    </div>
+    <div role="tabpanel" id="p-0" aria-labelledby="t-0" class="panel">
+      <h2>Planner</h2>
+      <p>Everything due across the unit, person by person.</p>
+      <ul><li>Overdue APART pinned at the top</li><li>Closeout due, first semiannual to sign and overdue items, color coded</li><li>Finds duplicate records and merges them</li></ul>
+    </div>
+    <div role="tabpanel" id="p-1" aria-labelledby="t-1" class="panel" hidden>
+      <h2>Progression</h2>
+      <p>RL progression for each crewmember.</p>
+      <ul><li>Progress toward RL1 with deadlines</li><li>Excluded periods with start and end dates, no double counting</li></ul>
+    </div>
+    <div role="tabpanel" id="p-2" aria-labelledby="t-2" class="panel" hidden>
+      <h2>No-Notice</h2>
+      <p>No-notice evaluations and signatures.</p>
+      <ul><li>Who is due and who has been signed</li><li>Annual and semiannual sign-offs</li></ul>
+    </div>
+    <div role="tabpanel" id="p-3" aria-labelledby="t-3" class="panel" hidden>
+      <h2>Currency</h2>
+      <p>Currency for the whole roster.</p>
+      <ul><li>Aircraft, NVG and hoist currency dates</li><li>Stick Pig hours from synced flights and uploads</li></ul>
+    </div>
+    <div role="tabpanel" id="p-4" aria-labelledby="t-4" class="panel" hidden>
+      <h2>Gradeslips</h2>
+      <p>Build, send and print gradeslips.</p>
+      <ul><li>4507 gradeslips from your unit&#x27;s templates</li><li>Send or print when done</li></ul>
+    </div>
+    <div role="tabpanel" id="p-5" aria-labelledby="t-5" class="panel" hidden>
+      <h2>Roster</h2>
+      <p>Your unit roster.</p>
+      <ul><li>Built from CAFRS reports</li><li>Due tags and overdue APART per person</li></ul>
+    </div>
+    <div role="tabpanel" id="p-6" aria-labelledby="t-6" class="panel" hidden>
+      <h2>Qualifications</h2>
+      <p>Qualifications across the unit.</p>
+      <ul><li>Who holds what</li><li>Export to PDF or print</li></ul>
+    </div>
+    <div role="tabpanel" id="p-7" aria-labelledby="t-7" class="panel" hidden>
+      <h2>Uploads</h2>
+      <p>Import your unit&#x27;s CAFRS reports.</p>
+      <ul><li>Unit personnel roster, flight data and experience level reports</li><li>Files sent from the web dashboard open here</li></ul>
+    </div>
+    <div role="tabpanel" id="p-8" aria-labelledby="t-8" class="panel" hidden>
+      <h2>Write-ups</h2>
+      <p>Write-up programs with their dates.</p>
+      <ul><li>Start and end dates you can edit</li><li>Feeds progression and the planner</li></ul>
+    </div>
+    <div role="tabpanel" id="p-9" aria-labelledby="t-9" class="panel" hidden>
+      <h2>After Action Reviews</h2>
+      <p>AARs sent from FlightBoard crews.</p>
+      <ul><li>Filter by crewmember, date, aircraft and task</li></ul>
+    </div>
+    <div role="tabpanel" id="p-10" aria-labelledby="t-10" class="panel" hidden>
+      <h2>Profile and Settings</h2>
+      <p>Your account, unit and sync.</p>
+      <ul><li>Sign in, join your unit&#x27;s org, approve the web dashboard</li><li>Requirement windows and grace periods</li></ul>
+    </div>
+    <div role="tabpanel" id="p-11" aria-labelledby="t-11" class="panel" hidden>
+      <h2>Help</h2>
+      <p>How each part of StandsBoard works.</p>
+      <ul></ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
+    <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a></span>
+  </div>
+</footer>
+<script src="/tabs.js"></script>
+</body>
+</html>
