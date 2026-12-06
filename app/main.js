@@ -473,7 +473,10 @@ async function viewUnit() {
   const FULL = ['', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
   const now = new Date();
   const thisMo = now.getMonth() + 1;
-  const isOver = (x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue');
+  // Overdue = APART/annual items past due; a lapsed currency (NVG, aircraft) is "not current", shown in its own red group.
+  const isCurItem = (i) => /currency/i.test(i.t);
+  const isOver = (x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue' && !isCurItem(i));
+  const notCur = (x) => !isOver(x) && x.items.some((i) => i.lvl === 'overdue' && isCurItem(i));
   const has = (x, re) => x.tags.some((t) => re.test(t));
   const filt = el('select', {}, ['All', 'Overdue', 'Due soon', 'Closeout / semi'].map((t) => el('option', { value: t }, t)));
   const search = el('input', { type: 'search', placeholder: 'Name' });
@@ -488,21 +491,44 @@ async function viewUnit() {
     count('TO SIGN', people.filter((x) => has(x, /SEMI|SIGN/i)).length, 'blue'),
     count('CLOSEOUTS', people.filter((x) => has(x, /CLOSEOUT/i)).length, 'blue'),
     count('OVERDUE', people.filter(isOver).length, 'red'));
+  // Same short chip names as the StandsBoard Planner; full name stays in the tooltip.
+  const SHORT = [[/standardization flight eval/i, 'Stand'], [/instrument flight eval/i, 'Instrument'], [/nvg flight eval/i, 'NVG'], [/nvs flight eval/i, 'NVS'],
+    [/written exam/i, 'Written'], [/ams academics/i, 'AMS Acad'], [/ams eval/i, 'AMS'], [/act sustain/i, 'ACT'], [/flight physical/i, 'Physical'],
+    [/closeout/i, 'Closeout'], [/spatial disorientation/i, 'SD Sim'], [/sd academics/i, 'SD Acad'], [/hoist eval/i, 'Hoist Eval'], [/hoist (trng|training)/i, 'Hoist Trng'],
+    [/hoist fam/i, 'Hoist Fam'], [/maintenance test flight eval|mtf eval/i, 'MTF'], [/nvg currency/i, 'NVG Currency'], [/nvs currency/i, 'NVS Currency'],
+    [/aircraft currency/i, 'Aircraft Currency'], [/alse/i, 'ALSE Trng'], [/aeromed/i, 'Aeromed'], [/cold w/i, 'Cold WX'], [/cbrn eval/i, 'CBRN Eval'], [/cbrn pe/i, 'CBRN PE'],
+    [/hirta/i, 'HIRTA'], [/risk m/i, 'Risk Mgmt'], [/gunnery table ([0-9ivx]+)/i, null]];
+  const ROMAN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII', 9: 'IX', 10: 'X' };
+  function short(t) {
+    for (const [re, v] of SHORT) {
+      const m = t.match(re);
+      if (!m) continue;
+      if (v) return v;
+      const n = m[1].toUpperCase();
+      return 'GT-' + (ROMAN[n] || n);
+    }
+    return t.replace(/\s*\([^)]*\)\s*$/, '');
+  }
   function firstDue(x) {
     const d = x.items.map((i) => i.due).filter(Boolean).sort()[0];
     return d || '';
   }
   function head(x) {
     if (x.overDays > 0) return `APART OVERDUE ${x.overDays} DAYS`;
-    const i = x.items.find((k) => k.due) || x.items[0];
+    const late = x.items.filter((k) => k.lvl === 'overdue' && !isCurItem(k));
+    if (late.length) return late.map((k) => short(k.t)).join(', ').toUpperCase() + ' OVERDUE';
+    const lapsed = x.items.filter((k) => k.lvl === 'overdue' && isCurItem(k));
+    if (lapsed.length) return 'NOT CURRENT: ' + lapsed.map((k) => short(k.t).replace(/ currency/i, '')).join(', ').toUpperCase();
+    const i = x.items.filter((k) => k.due).sort((a, b) => a.due.localeCompare(b.due))[0] || x.items[0];
     if (!i) return x.tags.join(' · ');
     return `${i.t}${i.due ? ' ' + fmtDate(i.due) : ''}`.toUpperCase();
   }
   function personRow(x) {
     const k = x.name;
-    const over = isOver(x);
+    const over = isOver(x) || notCur(x);
     const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
-    const chips = el('div', { class: 'pl-chips' }, x.items.map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming') }, (i.lvl === 'done' ? '✓ ' : '') + i.t.toUpperCase())));
+    const rank = { overdue: 0, due: 1, upcoming: 2, done: 3 };
+    const chips = el('div', { class: 'pl-chips' }, [...x.items].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())));
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
       el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
@@ -516,13 +542,15 @@ async function viewUnit() {
   function draw() {
     const q = search.value.trim().toUpperCase();
     let list = people.filter((x) => !q || x.name.toUpperCase().includes(q));
-    if (filt.value === 'Overdue') list = list.filter(isOver);
+    if (filt.value === 'Overdue') list = list.filter((x) => isOver(x) || notCur(x));
     if (filt.value === 'Due soon') list = list.filter((x) => x.items.some((i) => i.lvl === 'due'));
     if (filt.value === 'Closeout / semi') list = list.filter((x) => x.tags.length);
     const overdue = list.filter(isOver).sort((a, b) => b.overDays - a.overDays || a.name.localeCompare(b.name));
-    const rest = list.filter((x) => !isOver(x)).sort((a, b) => (firstDue(a) || '9999').localeCompare(firstDue(b) || '9999') || a.name.localeCompare(b.name));
+    const lapsedList = list.filter(notCur).sort((a, b) => a.name.localeCompare(b.name));
+    const rest = list.filter((x) => !isOver(x) && !notCur(x)).sort((a, b) => (firstDue(a) || '9999').localeCompare(firstDue(b) || '9999') || a.name.localeCompare(b.name));
     const groups = [];
     if (overdue.length) groups.push(['OVERDUE', overdue, true]);
+    if (lapsedList.length) groups.push(['NOT CURRENT', lapsedList, true]);
     const byMo = {};
     for (const x of rest) { const d = firstDue(x); const key = d ? d.slice(0, 7) : 'zzzz'; (byMo[key] = byMo[key] || []).push(x); }
     for (const key of Object.keys(byMo).sort()) groups.push([key === 'zzzz' ? 'NOTHING DUE' : `${FULL[+key.slice(5, 7)]} ${key.slice(0, 4)}`, byMo[key], false]);
