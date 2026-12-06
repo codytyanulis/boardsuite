@@ -304,60 +304,102 @@ function fbCard(title, snap, ...kids) {
 function needsUpdate(title, snap) {
   fbCard(title, snap, note('Update FlightBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
 }
-function breakdown(title, rows, modes) {
+// Hours: same layout as the FlightBoard Hours tab (All / Rated / NRCM, totals, Day vs NVG, breakdowns).
+const DUTY_NAMES = { PI: 'Pilot', CP: 'Copilot', PC: 'Pilot in Command', IP: 'Instructor Pilot', SP: 'Standardization Instructor Pilot',
+  IE: 'Instrument Examiner', UT: 'Unit Trainer', ME: 'Maintenance Test Pilot Evaluator', MP: 'Maintenance Test Pilot', XP: 'Experimental Test Pilot',
+  CE: 'Crew Chief', FE: 'Flight Engineer', FI: 'Flight Instructor', SI: 'Standardization Instructor', DG: 'Door Gunner' };
+const NRCM = new Set(['CE', 'FE', 'FI', 'SI', 'MO', 'OR', 'DG', 'CA']);
+const MODE_NAMES = { D: ['Day', 'day'], N: ['Night', 'night'], NG: ['NVG', 'nvg'], NS: ['NVS', 'nvg'], H: ['Hood', 'hood'], W: ['Weather (WX)', 'wx'] };
+const MODE_ORDER = ['D', 'N', 'NG', 'NS', 'H', 'W'];
+const SEAT_NAMES = { L: 'Left', R: 'Right' };
+const MISSION_NAMES = { T: 'Training', S: 'Service', F: 'Maintenance Test', A: 'Acceptance Test', C: 'Combat', M: 'Maintenance' };
+
+function hrRow(name, v, total, color = 'green') {
+  const pct = total ? Math.round((v / total) * 100) : 0;
+  return el('div', { class: 'hrow ' + color },
+    el('div', { class: 'hline' }, el('i', { class: 'dot' }), el('span', { class: 'hname' }, name), el('b', {}, h1(v)), el('em', {}, pct + '%')),
+    el('meter', { class: 'hbar', min: '0', max: String(total || 1), value: String(v) }));
+}
+function hrSection(title, rows, total, opts = {}) {
   const keys = Object.keys(rows);
   if (!keys.length) return '';
-  return el('div', { class: 'bd' }, el('h3', {}, title), el('div', { class: 'scroll' }, el('table', {},
-    el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', { class: 'num' }, 'Flights'), el('th', { class: 'num' }, 'Hours'), modes.map((m) => el('th', { class: 'num' }, m)))),
-    el('tbody', {}, keys.map((k) => el('tr', {}, el('td', {}, k), el('td', { class: 'num' }, String(rows[k].n)), el('td', { class: 'num' }, h1(rows[k].hrs)),
-      modes.map((m) => el('td', { class: 'num' }, rows[k].m[m] ? h1(rows[k].m[m]) : ''))))))));
+  const sorted = opts.keep ? keys : keys.sort((a, b) => rows[b] - rows[a]);
+  return el('section', { class: 'hsec' }, el('h3', {}, title), el('div', { class: 'hcard' },
+    opts.head || '', sorted.map((k) => hrRow(opts.name ? opts.name(k) : k, rows[k], total, opts.color ? opts.color(k) : 'green'))));
+}
+function sumBy(list, keyOf) {
+  const o = {};
+  for (const f of list) { const k = keyOf(f); if (k) o[k] = (o[k] || 0) + f.hrs; }
+  return o;
+}
+function donut(a, b) {
+  const t = a + b || 1;
+  const r = 70; const c = 2 * Math.PI * r;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('class', 'donut');
+  const arc = (len, off, cls) => {
+    const e = document.createElementNS(ns, 'circle');
+    for (const [k, v] of Object.entries({ cx: 100, cy: 100, r, fill: 'none', 'stroke-width': 34, 'stroke-dasharray': `${Math.max(0, len - 3)} ${c}`, 'stroke-dashoffset': String(-off), transform: 'rotate(-90 100 100)', class: cls })) e.setAttribute(k, v);
+    return e;
+  };
+  svg.append(arc((a / t) * c, 0, 'seg-day'), arc((b / t) * c, (a / t) * c, 'seg-nvg'));
+  return svg;
 }
 
 async function viewHours() {
   const snap = await fbSnap('Hours');
   if (!snap) return;
   const flights = snap.flights || [];
+  let who = 'All';
   const years = [...new Set(flights.map((f) => f.d.slice(0, 4)))].sort().reverse();
   const yearSel = el('select', {}, el('option', { value: '' }, 'All years'), years.map((y) => el('option', { value: y }, y)));
   const acSel = el('select', {}, el('option', { value: '' }, 'All aircraft'), [...new Set(flights.map((f) => f.ac))].sort().map((a) => el('option', { value: a }, a)));
+  const seg = el('div', { class: 'seg' });
   const out = el('div');
-  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  function group(list, keyOf, sortKeys) {
-    const g = {};
-    for (const f of list) {
-      const k = keyOf(f) || '–';
-      const r = g[k] || (g[k] = { n: 0, hrs: 0, m: {} });
-      r.n += 1; r.hrs += f.hrs;
-      for (const [m, v] of Object.entries(f.m || {})) r.m[m] = (r.m[m] || 0) + v;
-    }
-    const keys = Object.keys(g).sort(sortKeys);
-    const o = {};
-    for (const k of keys) o[k] = g[k];
-    return o;
-  }
   function draw() {
-    const list = flights.filter((f) => (!yearSel.value || f.d.startsWith(yearSel.value)) && (!acSel.value || f.ac === acSel.value));
-    const modes = [...new Set(list.flatMap((f) => Object.keys(f.m || {})))].sort();
+    seg.replaceChildren(...['All', 'Rated', 'NRCM'].map((k) => el('button', { class: who === k ? 'on' : '', onclick: () => { who = k; draw(); } }, k)));
+    const list = flights.filter((f) => (!yearSel.value || f.d.startsWith(yearSel.value)) && (!acSel.value || f.ac === acSel.value)
+      && (who === 'All' || (who === 'NRCM') === NRCM.has((f.duty || '').toUpperCase())));
     const total = list.reduce((s, f) => s + f.hrs, 0);
-    const modeTot = {};
-    for (const f of list) for (const [m, v] of Object.entries(f.m || {})) modeTot[m] = (modeTot[m] || 0) + v;
-    const tiles = el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', {}, h1(total)), el('span', {}, `${list.length} flights`)),
-      modes.map((m) => el('div', { class: 'tile' }, el('b', {}, h1(modeTot[m])), el('span', {}, m))));
-    const byMonth = group(list, (f) => f.d.slice(0, 7), (a, b) => b.localeCompare(a));
-    const monthRows = {};
-    for (const k of Object.keys(byMonth)) monthRows[`${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`] = byMonth[k];
-    out.replaceChildren(tiles, el('div', { class: 'bds' },
-      breakdown('By aircraft', group(list, (f) => f.ac, (a, b) => a.localeCompare(b)), modes),
-      breakdown('By duty', group(list, (f) => f.duty, (a, b) => a.localeCompare(b)), modes),
-      breakdown('By seat', group(list, (f) => f.seat, (a, b) => a.localeCompare(b)), modes),
-      breakdown('By mission', group(list, (f) => f.mission, (a, b) => a.localeCompare(b)), modes),
-      breakdown('By year', group(list, (f) => f.d.slice(0, 4), (a, b) => b.localeCompare(a)), modes)),
-      breakdown('By month', monthRows, modes));
+    const mode = {};
+    for (const f of list) for (const [m, v] of Object.entries(f.m || {})) mode[m] = (mode[m] || 0) + v;
+    const g = (k) => mode[k] || 0;
+    const tot = el('div', { class: 'htot' }, [['Total', total], ['NVD', g('NG') + g('NS')], ['Night', g('N')], ['H/W', g('H') + g('W')]]
+      .map(([t, v]) => el('div', {}, el('span', {}, t), el('b', {}, h1(v)))));
+    const day = g('D'); const nvg = g('NG') + g('NS');
+    const dv = el('section', { class: 'hsec' }, el('h3', {}, 'Day vs NVG'), el('div', { class: 'hcard dvn' },
+      el('div', { class: 'dwrap' }, donut(day, nvg), el('div', { class: 'dmid' }, el('b', {}, h1(day + nvg)), el('span', {}, 'HRS'))),
+      el('div', { class: 'dleg' },
+        el('div', { class: 'day' }, el('i'), el('span', {}, 'DAY'), el('b', {}, h1(day) + ' hrs'), el('em', {}, Math.round((day / (day + nvg || 1)) * 100) + '%')),
+        el('div', { class: 'nvg' }, el('i'), el('span', {}, 'NVG'), el('b', {}, h1(nvg) + ' hrs'), el('em', {}, Math.round((nvg / (day + nvg || 1)) * 100) + '%')))));
+    const modes = {};
+    for (const k of [...MODE_ORDER, ...Object.keys(mode).filter((k) => !MODE_ORDER.includes(k))]) if (mode[k]) modes[k] = mode[k];
+    const totalRow = el('div', { class: 'htotal' }, el('span', {}, 'Total Time'), el('b', {}, h1(total) + ' hrs'));
+    const wxList = list.filter((f) => f.m && f.m.W && !NRCM.has((f.duty || '').toUpperCase()));
+    const wx = {};
+    for (const f of wxList) { const k = ['PI', 'CP'].includes((f.duty || '').toUpperCase()) ? 'PI' : 'PC'; wx[k] = (wx[k] || 0) + f.m.W; }
+    const wxTot = (wx.PC || 0) + (wx.PI || 0);
+    const wxRows = {};
+    if (wx.PC) wxRows.PC = wx.PC;
+    if (wx.PI) wxRows.PI = wx.PI;
+    const dutyName = (k) => (DUTY_NAMES[k] ? `${k} – ${DUTY_NAMES[k]}` : k);
+    const missName = (k) => { const c = k.trim().charAt(0).toUpperCase(); return k.length > 2 && MISSION_NAMES[c] && k.toUpperCase().startsWith(MISSION_NAMES[c].toUpperCase()) ? `${c} – ${k}` : (MISSION_NAMES[k] ? `${k} – ${MISSION_NAMES[k]}` : k); };
+    out.replaceChildren(el('div', { class: 'hhead' }, seg, tot),
+      el('div', { class: 'hgrid' },
+        dv,
+        hrSection('By Flight Mode', modes, total, { keep: true, head: totalRow, name: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][0] : k), color: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][1] : 'green') }),
+        wxTot ? hrSection('Weather (WX) by PC / PI', wxRows, wxTot, { keep: true, head: el('div', { class: 'htotal' }, el('span', {}, 'Total WX'), el('b', { class: 'dim' }, h1(wxTot) + ' hrs')), color: (k) => (k === 'PC' ? 'wx' : 'day') }) : '',
+        hrSection('By Duty Position', sumBy(list, (f) => (f.duty || '').toUpperCase()), total, { name: dutyName }),
+        hrSection('By Seat', Object.fromEntries(Object.entries(sumBy(list, (f) => f.seat)).sort((a, b) => a[0].localeCompare(b[0]))), total, { keep: true, name: (k) => SEAT_NAMES[k] || k }),
+        hrSection('By Aircraft', sumBy(list, (f) => f.ac), total),
+        hrSection('By Mission', sumBy(list, (f) => f.mission), total, { name: missName })));
   }
   yearSel.onchange = draw;
   acSel.onchange = draw;
   draw();
-  fbCard('Hours', snap, el('div', { class: 'row' }, yearSel, acSel), out);
+  setMain(el('section', { class: 'hours' }, el('div', { class: 'hrhead' }, el('h2', {}, 'Hours'), el('div', { class: 'row' }, yearSel, acSel)),
+    note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), out));
 }
 
 // Status, Recency and Qualifications come from the app (it does the ATM math); older app versions don't send them.
@@ -405,32 +447,73 @@ async function viewUnit() {
       note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy of your roster status.')));
     return;
   }
+  // Same look as the StandsBoard Planner: legend, counts, then people grouped by month.
   const people = snap.people || [];
+  const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const FULL = ['', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  const now = new Date();
+  const thisMo = now.getMonth() + 1;
+  const isOver = (x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue');
+  const has = (x, re) => x.tags.some((t) => re.test(t));
   const filt = el('select', {}, ['All', 'Overdue', 'Due soon', 'Closeout / semi'].map((t) => el('option', { value: t }, t)));
   const search = el('input', { type: 'search', placeholder: 'Name' });
   const out = el('div');
-  const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const open = new Set();
+  const legend = el('div', { class: 'pl-card pl-legend' }, el('span', { class: 'pl-tag purple' }, 'CLOSEOUT DUE'), el('span', { class: 'pl-tag blue' }, 'SIGN 1ST SEMI'), el('span', { class: 'pl-red' }, 'RED = OVERDUE'));
+  const count = (t, n, c) => el('div', { class: 'pl-count' }, el('span', {}, t), el('b', { class: c }, String(n).padStart(2, '0')));
+  const counts = el('div', { class: 'pl-card pl-counts' },
+    count('BIRTH MONTH', people.filter((x) => x.bm === thisMo).length, 'red'),
+    count('IN WINDOW', people.filter((x) => x.items.some((i) => i.lvl === 'due')).length, 'orange'),
+    count('PROGRESSION', people.filter((x) => x.rl === 2 || x.rl === 3 || x.rl === '2' || x.rl === '3').length, 'green'),
+    count('TO SIGN', people.filter((x) => has(x, /SEMI|SIGN/i)).length, 'blue'),
+    count('CLOSEOUTS', people.filter((x) => has(x, /CLOSEOUT/i)).length, 'blue'),
+    count('OVERDUE', people.filter(isOver).length, 'red'));
+  function firstDue(x) {
+    const d = x.items.map((i) => i.due).filter(Boolean).sort()[0];
+    return d || '';
+  }
+  function head(x) {
+    if (x.overDays > 0) return `APART OVERDUE ${x.overDays} DAYS`;
+    const i = x.items.find((k) => k.due) || x.items[0];
+    if (!i) return x.tags.join(' · ');
+    return `${i.t}${i.due ? ' ' + fmtDate(i.due) : ''}`.toUpperCase();
+  }
+  function personRow(x) {
+    const k = x.name;
+    const over = isOver(x);
+    const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
+    const chips = el('div', { class: 'pl-chips' }, x.items.map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming') }, (i.lvl === 'done' ? '✓ ' : '') + i.t.toUpperCase())));
+    const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
+      x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
+      el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
+    const kind = over ? 'over' : has(x, /CLOSEOUT/i) ? 'k-purple' : has(x, /SEMI|SIGN/i) ? 'k-blue' : x.items.some((i) => /NO-?NOTICE/i.test(i.t)) ? 'k-teal' : '';
+    const row = el('div', { class: 'pl-person ' + kind + (open.has(k) ? ' open' : '') },
+      el('button', { class: 'pl-name', onclick: () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); } },
+        el('span', { class: 'pl-arrow' }, open.has(k) ? '▾' : '▸'), el('b', {}, x.name.toUpperCase()), el('span', { class: 'pl-head' }, head(x)), tags, el('span', { class: 'pl-chev' }, '›')),
+      chips, open.has(k) ? meta : '');
+    return row;
+  }
   function draw() {
     const q = search.value.trim().toUpperCase();
     let list = people.filter((x) => !q || x.name.toUpperCase().includes(q));
-    if (filt.value === 'Overdue') list = list.filter((x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue'));
+    if (filt.value === 'Overdue') list = list.filter(isOver);
     if (filt.value === 'Due soon') list = list.filter((x) => x.items.some((i) => i.lvl === 'due'));
     if (filt.value === 'Closeout / semi') list = list.filter((x) => x.tags.length);
-    list.sort((a, b) => b.overDays - a.overDays || a.name.localeCompare(b.name));
-    const table = el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'Aircraft', 'RL', 'Duties', 'Birth month', 'Tags', 'Overdue APART', 'Open items'].map((t) => el('th', {}, t)))),
-      el('tbody', {}, list.map((x) => el('tr', { class: x.overDays > 0 ? 'bad' : '' },
-        el('td', {}, x.name, x.dnif ? el('span', { class: 'pill' }, 'DNIF') : ''),
-        el('td', {}, x.ac), el('td', {}, 'RL' + x.rl), el('td', {}, x.duties.join(' ')), el('td', {}, MONTHS[x.bm] || ''),
-        el('td', {}, x.tags.map((t) => el('span', { class: 'pill ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t))),
-        el('td', {}, x.overDays > 0 ? `${x.overDays} days: ${x.overMissing.join(', ')}` : ''),
-        el('td', {}, x.items.slice(0, 6).map((i) => el('div', { class: 'lvl-' + i.lvl }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`)))))));
-    out.replaceChildren(note(`${list.length} of ${people.length} people`), el('div', { class: 'scroll' }, table));
+    const overdue = list.filter(isOver).sort((a, b) => b.overDays - a.overDays || a.name.localeCompare(b.name));
+    const rest = list.filter((x) => !isOver(x)).sort((a, b) => (firstDue(a) || '9999').localeCompare(firstDue(b) || '9999') || a.name.localeCompare(b.name));
+    const groups = [];
+    if (overdue.length) groups.push(['OVERDUE', overdue, true]);
+    const byMo = {};
+    for (const x of rest) { const d = firstDue(x); const key = d ? d.slice(0, 7) : 'zzzz'; (byMo[key] = byMo[key] || []).push(x); }
+    for (const key of Object.keys(byMo).sort()) groups.push([key === 'zzzz' ? 'NOTHING DUE' : `${FULL[+key.slice(5, 7)]} ${key.slice(0, 4)}`, byMo[key], false]);
+    out.replaceChildren(note(`${list.length} of ${people.length} people`), ...groups.map(([t, xs, red]) => el('section', {},
+      el('h3', { class: 'pl-month' + (red ? ' red' : '') }, t), el('div', { class: 'pl-card pl-list' }, xs.map(personRow)))));
   }
   filt.onchange = draw;
   search.oninput = draw;
   draw();
-  setMain(el('section', { class: 'card' }, el('h2', {}, 'Unit status'),
-    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), el('div', { class: 'row' }, filt, search), out));
+  setMain(el('section', { class: 'planner' }, el('h2', { class: 'pl-title' }, 'UNIT STATUS'),
+    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), legend, counts, el('div', { class: 'row' }, filt, search), out));
 }
 
 // ---- Upload (note 263) ----
