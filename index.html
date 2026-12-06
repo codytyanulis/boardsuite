@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Board Suite – FlightBoard Log and StandsBoard</title>
+<title>BoardsSuite – FlightBoard Log and StandsBoard</title>
 <meta name="description" content="FlightBoard Log and StandsBoard: apps for Army aviators and their instructors.">
 <link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
   :root { --ink:#0f172a; --muted:#64748b; --line:#e5e7eb; --bg:#f8fafc; --accent:#4f46e5; }
   * { box-sizing:border-box; }
@@ -22,6 +23,8 @@
   .btn { display:inline-block; background:var(--accent); color:#fff !important; padding:10px 18px; border-radius:10px; font-weight:600; text-decoration:none; }
   .btn.ghost { background:#fff; color:var(--ink) !important; border:1px solid var(--line); }
   .hero { padding:72px 0 48px; }
+  .hero { display:grid; grid-template-columns:minmax(0,1fr); }
+  .hero-logo { width:180px; height:180px; border-radius:28px; margin-bottom:24px; }
   .hero h1 { font-size:clamp(34px, 5vw, 52px); line-height:1.1; letter-spacing:-0.025em; margin:0 0 16px; max-width:760px; }
   .hero p { font-size:19px; color:var(--muted); max-width:620px; margin:0 0 28px; }
   .cta { display:flex; gap:12px; flex-wrap:wrap; }
@@ -45,7 +48,7 @@
 <body>
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="/img/flightboard-64.png" alt="">Board Suite</a>
+    <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
     <nav aria-label="Main">
       <a href="#apps">Apps</a>
       <a href="#support">Support</a>
@@ -57,6 +60,7 @@
 
 <main>
   <section class="hero wrap">
+    <img class="hero-logo" src="/img/suite-512.png" alt="BoardsSuite logo">
     <h1>Flight logs and standardization tracking for Army aviators</h1>
     <p>FlightBoard Log keeps your own hours, minimums and currency. StandsBoard gives instructors and standardization pilots the whole unit at a glance. The web dashboard gives you both on any computer.</p>
     <div class="cta">
@@ -106,7 +110,7 @@
 
 <footer>
   <div class="wrap">
-    <span>Board Suite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
+    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
     <a href="/privacy">Privacy Policy</a>
   </div>
 </footer>
