@@ -192,12 +192,28 @@ function resendButton() {
   return el('div', {}, btn, status);
 }
 
+// Sidebar shows rank and name from the app profile ("CW2 Yanulis Cody"); falls back to the account email.
+function showWho(name) {
+  const who = el('span', { class: 'whoname' }, name);
+  if (name !== S.email) who.title = S.email;
+  $('#who').replaceChildren(who, el('button', { class: 'link', onclick: () => sb.auth.signOut() }, 'Sign out'));
+}
+async function loadMe() {
+  const p = personal();
+  if (!p || !S.keys[p.id] || S.me) return;
+  for (const n of ['WebDash-FB.json', 'WebDash-SB.json']) {
+    try { const j = await sideJSON(p.id, n); if (j && j.me) { S.me = j.me; showWho(j.me); return; } } catch (_) { /* older app */ }
+  }
+}
+
 async function start(session) {
   clearInterval(S.poll);
   S.uid = session.user.id;
+  S.me = '';
   S.UID = S.uid.toUpperCase();
   S.email = session.user.email || '';
-  $('#who').replaceChildren(el('span', {}, S.email), el('button', { class: 'link', onclick: () => sb.auth.signOut() }, 'Sign out'));
+  showWho(S.email);
+  sb.from('profiles').select('display_name').eq('id', S.uid).maybeSingle().then(({ data }) => { if (data && data.display_name && !S.me) showWho(data.display_name); }, () => {});
   setMain(note('Loading…'));
   try {
     S.id = await C.identity(S.UID);
@@ -219,6 +235,7 @@ async function start(session) {
 // ---------- app ----------
 
 function renderApp() {
+  loadMe();
   const isAdmin = orgs().some((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
   const tab = (k, t) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t);
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
