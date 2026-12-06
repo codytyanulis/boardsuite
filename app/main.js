@@ -482,13 +482,14 @@ async function viewUnit() {
     const k = x.name;
     const over = isOver(x);
     const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
-    const chips = el('div', { class: 'pl-chips' }, x.items.map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming') }, i.t.toUpperCase())));
+    const chips = el('div', { class: 'pl-chips' }, x.items.map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming') }, (i.lvl === 'done' ? '✓ ' : '') + i.t.toUpperCase())));
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
       el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
-    const row = el('div', { class: 'pl-person' + (over ? ' over' : '') + (open.has(k) ? ' open' : '') },
+    const kind = over ? 'over' : has(x, /CLOSEOUT/i) ? 'k-purple' : has(x, /SEMI|SIGN/i) ? 'k-blue' : x.items.some((i) => /NO-?NOTICE/i.test(i.t)) ? 'k-teal' : '';
+    const row = el('div', { class: 'pl-person ' + kind + (open.has(k) ? ' open' : '') },
       el('button', { class: 'pl-name', onclick: () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); } },
-        el('span', { class: 'pl-arrow' }, open.has(k) ? '▾' : '▸'), el('b', {}, x.name.toUpperCase()), el('span', { class: 'pl-head' }, head(x)), tags),
+        el('span', { class: 'pl-arrow' }, open.has(k) ? '▾' : '▸'), el('b', {}, x.name.toUpperCase()), el('span', { class: 'pl-head' }, head(x)), tags, el('span', { class: 'pl-chev' }, '›')),
       chips, open.has(k) ? meta : '');
     return row;
   }
