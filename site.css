@@ -95,3 +95,11 @@ body { display:flex; }
   .body .wrap { padding-left:20px; padding-right:20px; }
   .page-head, .hero { padding-top:32px; }
 }
+
+/* app switcher at the top of the sidebar, like the dashboard */
+.appswitch { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:4px; margin-bottom:10px; }
+.side nav .appswitch a { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px; font-size:12px; font-weight:600; color:var(--dim); border-radius:9px; text-align:center; }
+.side nav .appswitch a img { width:28px; height:28px; border-radius:7px; }
+.side nav .appswitch a[aria-selected=true] { background:var(--raise); color:var(--ink); box-shadow:inset 0 -2px 0 var(--gold); }
+.navgroup { display:flex; flex-direction:column; gap:1px; }
+.navgroup[hidden] { display:none; }
