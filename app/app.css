@@ -97,3 +97,15 @@ tr.bad td:first-child { box-shadow:inset 3px 0 0 var(--bad); }
 .drop { border:2px dashed var(--line2); border-radius:14px; padding:28px; text-align:center; color:var(--dim); margin:14px 0; }
 .drop.over { border-color:var(--gold); color:var(--gold); }
 .file { padding:10px 0; border-bottom:1px solid var(--line); } .file ul { margin:4px 0 0 18px; color:var(--dim); font-size:13px; }
+
+/* Hours / Status (note 274) */
+.bds { display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+.bd { margin-top:16px; }
+.bd h3 { font-size:14px; font-weight:600; color:var(--dim); margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; }
+.bd .scroll { max-height:50vh; }
+.bar { width:140px; height:10px; }
+.bar::-webkit-meter-bar { background:var(--line); border:none; border-radius:5px; }
+.bar::-webkit-meter-optimum-value { background:var(--gold); border-radius:5px; }
+.bar::-moz-meter-bar { background:var(--gold); }
+th.num { text-align:right; }
+.bd td:first-child { white-space:nowrap; }
