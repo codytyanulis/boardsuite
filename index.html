@@ -8,59 +8,15 @@
 <meta name="description" content="FlightBoard Log and StandsBoard: apps for Army aviators and their instructors.">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<style>
-:root { --bg:#0b0c09; --panel:#13150f; --raise:#1b1e15; --line:#262a1d; --line2:#33382a; --ink:#f3f1e7; --text:#dedbcc; --dim:#9c9883; --faint:#77745f; --gold:#d6b45c; --gold-hi:#e6c876; color-scheme:dark; }
-* { box-sizing:border-box; }
-body { margin:0; font:16px/1.6 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; }
-a { color:var(--gold); } a:hover { color:var(--gold-hi); }
-.wrap { max-width:1100px; margin:0 auto; padding:0 24px; }
-header { position:sticky; top:0; z-index:5; background:rgba(11,12,9,.85); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
-header .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:12px; padding-bottom:12px; flex-wrap:wrap; }
-.brand { display:flex; align-items:center; gap:10px; font-weight:600; font-size:17px; color:var(--ink); text-decoration:none; letter-spacing:-0.01em; }
-.brand img { width:34px; height:34px; border-radius:9px; }
-nav { display:flex; gap:22px; align-items:center; font-size:15px; flex-wrap:wrap; }
-nav a { color:var(--dim); text-decoration:none; } nav a:hover { color:var(--ink); }
-.btn { display:inline-flex; align-items:center; min-height:44px; background:var(--gold); color:#17160d !important; padding:10px 18px; border-radius:10px; font-weight:600; text-decoration:none; }
-.btn:hover { background:var(--gold-hi); }
-.btn.ghost { background:var(--raise); color:var(--ink) !important; border:1px solid var(--line2); }
-.btn.ghost:hover { border-color:var(--gold); }
-footer { color:var(--faint); font-size:14px; padding:28px 0 48px; border-top:1px solid var(--line); }
-footer .wrap { display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between; }
-footer a { color:var(--dim); }
-
-.hero { padding-top:88px; padding-bottom:64px; display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:48px; align-items:center; }
-.eyebrow { display:inline-block; font-size:13px; color:var(--gold); border:1px solid var(--line2); background:var(--panel); border-radius:999px; padding:4px 12px; margin-bottom:20px; }
-.hero h1 { font-size:clamp(36px, 5.2vw, 58px); line-height:1.05; letter-spacing:-0.035em; margin:0 0 18px; color:var(--ink); font-weight:650; }
-.hero h1 span { color:var(--gold); }
-.hero p { font-size:19px; color:var(--dim); max-width:580px; margin:0 0 30px; }
-.cta { display:flex; gap:12px; flex-wrap:wrap; }
-.hero-art { display:flex; justify-content:center; }
-.hero-art img { width:min(340px, 80%); height:auto; border-radius:40px; box-shadow:0 30px 80px rgba(214,180,92,.12), 0 0 0 1px var(--line); }
-.section-title { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--faint); margin:0 0 16px; }
-.apps { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:18px; padding-bottom:72px; }
-.card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:28px; }
-.card-head { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
-.card img { width:64px; height:64px; border-radius:16px; }
-.card h2 { margin:0; font-size:22px; letter-spacing:-0.015em; color:var(--ink); font-weight:600; }
-.card .sub { color:var(--dim); margin:2px 0 0; font-size:15px; }
-.card ul { list-style:none; margin:0; padding:0; }
-.card li { padding:10px 0; border-top:1px solid var(--line); color:var(--text); }
-.band { margin-bottom:72px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:36px; display:flex; justify-content:space-between; align-items:center; gap:24px; flex-wrap:wrap; }
-.band h2 { margin:0 0 6px; font-size:26px; letter-spacing:-0.02em; color:var(--ink); font-weight:600; }
-.band p { margin:0; color:var(--dim); max-width:620px; }
-.support { padding-bottom:56px; }
-.support h2 { font-size:22px; margin:0 0 8px; color:var(--ink); font-weight:600; }
-.support p { color:var(--dim); }
-@media (max-width: 760px) { .hero { grid-template-columns:1fr; padding-top:48px; padding-bottom:40px; gap:32px; } .hero-art { order:-1; justify-content:flex-start; } .hero-art img { width:140px; border-radius:30px; } .band { padding:24px; } nav { gap:14px; } }
-</style>
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
 <header>
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
     <nav aria-label="Main">
-      <a href="#apps">Apps</a>
-      <a href="#support">Support</a>
+      <a href="/apps">Apps</a>
+      <a href="/support">Support</a>
       <a href="/privacy">Privacy</a>
       <a class="btn" href="/app/">Open dashboard</a>
     </nav>
@@ -75,32 +31,10 @@ footer a { color:var(--dim); }
       <p>FlightBoard Log keeps your own hours, minimums and currency. StandsBoard gives instructors and standardization pilots the whole unit at a glance. The web dashboard brings both to any computer.</p>
       <div class="cta">
         <a class="btn" href="/app/">Open dashboard</a>
-        <a class="btn ghost" href="#apps">See the apps</a>
+        <a class="btn ghost" href="/apps">See the apps</a>
       </div>
     </div>
     <div class="hero-art"><img src="/img/suite-512.png" alt="BoardsSuite logo"></div>
-  </section>
-
-  <section id="apps" class="wrap">
-    <p class="section-title">The apps</p>
-    <div class="apps">
-      <article class="card">
-        <div class="card-head"><img src="/img/flightboard-256.png" alt="FlightBoard Log icon"><div><h2>FlightBoard Log</h2><p class="sub">Personal flight log for iPhone and iPad</p></div></div>
-        <ul>
-          <li>Hours, semiannual minimums and currency</li>
-          <li>Qualifications and FAA time</li>
-          <li>GPS tracks and crew sharing</li>
-        </ul>
-      </article>
-      <article class="card">
-        <div class="card-head"><img src="/img/standsboard-256.png" alt="StandsBoard icon"><div><h2>StandsBoard</h2><p class="sub">For instructor and standardization pilots</p></div></div>
-        <ul>
-          <li>APART and annual requirements</li>
-          <li>RL progression and no-notice evaluations</li>
-          <li>Currency, gradeslips and a unit roster</li>
-        </ul>
-      </article>
-    </div>
   </section>
 
   <section class="wrap">
@@ -113,16 +47,12 @@ footer a { color:var(--dim); }
     </div>
   </section>
 
-  <section id="support" class="support wrap">
-    <h2>Support</h2>
-    <p>Questions or problems: <a href="mailto:theboysandcompany@yahoo.com">theboysandcompany@yahoo.com</a></p>
-  </section>
 </main>
 
 <footer>
   <div class="wrap">
     <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
-    <a href="/privacy">Privacy Policy</a>
+    <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a></span>
   </div>
 </footer>
 </body>
