@@ -223,11 +223,11 @@ function renderApp() {
   const tab = (k, t) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t);
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
-    label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('upload', 'Upload'),
+    label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Upload'),
     label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), isAdmin ? tab('push', 'Unit flights') : null,
     el('div', { class: 'navend' }, tab('browser', 'This browser')));
   $('#nav').replaceChildren(nav);
-  const view = { log: viewLog, unit: viewUnit, upload: viewUpload, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
+  const view = { log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, upload: viewUpload, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
   setMain(note('Loading…'));
   view().catch((e) => setMain(note('Error: ' + (e.message || e), 'warn')));
 }
@@ -282,6 +282,116 @@ async function viewLog() {
   setMain(el('section', { class: 'card' }, el('h2', {}, 'My log'),
     note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), tiles,
     el('div', { class: 'row' }, yearSel, acSel), out));
+}
+
+// ---- FlightBoard tabs from the read-only log copy (note 274) ----
+
+async function fbSnap(title) {
+  const p = needPersonal();
+  if (!p) return null;
+  const snap = await sideJSON(p.id, 'WebDash-FB.json');
+  if (!snap) {
+    setMain(el('section', { class: 'card' }, el('h2', {}, title),
+      note('Nothing here yet. Open FlightBoard on your phone (signed in) after approving this browser – it sends a read-only copy of your log.')));
+    return null;
+  }
+  return snap;
+}
+function fbCard(title, snap, ...kids) {
+  setMain(el('section', { class: 'card' }, el('h2', {}, title),
+    note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), ...kids));
+}
+function needsUpdate(title, snap) {
+  fbCard(title, snap, note('Update FlightBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
+}
+function breakdown(title, rows, modes) {
+  const keys = Object.keys(rows);
+  if (!keys.length) return '';
+  return el('div', { class: 'bd' }, el('h3', {}, title), el('div', { class: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', { class: 'num' }, 'Flights'), el('th', { class: 'num' }, 'Hours'), modes.map((m) => el('th', { class: 'num' }, m)))),
+    el('tbody', {}, keys.map((k) => el('tr', {}, el('td', {}, k), el('td', { class: 'num' }, String(rows[k].n)), el('td', { class: 'num' }, h1(rows[k].hrs)),
+      modes.map((m) => el('td', { class: 'num' }, rows[k].m[m] ? h1(rows[k].m[m]) : ''))))))));
+}
+
+async function viewHours() {
+  const snap = await fbSnap('Hours');
+  if (!snap) return;
+  const flights = snap.flights || [];
+  const years = [...new Set(flights.map((f) => f.d.slice(0, 4)))].sort().reverse();
+  const yearSel = el('select', {}, el('option', { value: '' }, 'All years'), years.map((y) => el('option', { value: y }, y)));
+  const acSel = el('select', {}, el('option', { value: '' }, 'All aircraft'), [...new Set(flights.map((f) => f.ac))].sort().map((a) => el('option', { value: a }, a)));
+  const out = el('div');
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function group(list, keyOf, sortKeys) {
+    const g = {};
+    for (const f of list) {
+      const k = keyOf(f) || '–';
+      const r = g[k] || (g[k] = { n: 0, hrs: 0, m: {} });
+      r.n += 1; r.hrs += f.hrs;
+      for (const [m, v] of Object.entries(f.m || {})) r.m[m] = (r.m[m] || 0) + v;
+    }
+    const keys = Object.keys(g).sort(sortKeys);
+    const o = {};
+    for (const k of keys) o[k] = g[k];
+    return o;
+  }
+  function draw() {
+    const list = flights.filter((f) => (!yearSel.value || f.d.startsWith(yearSel.value)) && (!acSel.value || f.ac === acSel.value));
+    const modes = [...new Set(list.flatMap((f) => Object.keys(f.m || {})))].sort();
+    const total = list.reduce((s, f) => s + f.hrs, 0);
+    const modeTot = {};
+    for (const f of list) for (const [m, v] of Object.entries(f.m || {})) modeTot[m] = (modeTot[m] || 0) + v;
+    const tiles = el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', {}, h1(total)), el('span', {}, `${list.length} flights`)),
+      modes.map((m) => el('div', { class: 'tile' }, el('b', {}, h1(modeTot[m])), el('span', {}, m))));
+    const byMonth = group(list, (f) => f.d.slice(0, 7), (a, b) => b.localeCompare(a));
+    const monthRows = {};
+    for (const k of Object.keys(byMonth)) monthRows[`${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`] = byMonth[k];
+    out.replaceChildren(tiles, el('div', { class: 'bds' },
+      breakdown('By aircraft', group(list, (f) => f.ac, (a, b) => a.localeCompare(b)), modes),
+      breakdown('By duty', group(list, (f) => f.duty, (a, b) => a.localeCompare(b)), modes),
+      breakdown('By seat', group(list, (f) => f.seat, (a, b) => a.localeCompare(b)), modes),
+      breakdown('By mission', group(list, (f) => f.mission, (a, b) => a.localeCompare(b)), modes),
+      breakdown('By year', group(list, (f) => f.d.slice(0, 4), (a, b) => b.localeCompare(a)), modes)),
+      breakdown('By month', monthRows, modes));
+  }
+  yearSel.onchange = draw;
+  acSel.onchange = draw;
+  draw();
+  fbCard('Hours', snap, el('div', { class: 'row' }, yearSel, acSel), out);
+}
+
+// Status, Recency and Qualifications come from the app (it does the ATM math); older app versions don't send them.
+async function viewStatus() {
+  const snap = await fbSnap('Status');
+  if (!snap) return;
+  const st = snap.status;
+  if (!st) return needsUpdate('Status', snap);
+  const rows = st.items || [];
+  fbCard('Status', snap,
+    st.period ? note(`Period ${fmtDate(st.period.start)} – ${fmtDate(st.period.end)}`) : '',
+    el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Requirement', 'Done', 'Required', 'Left', 'Progress'].map((t) => el('th', {}, t)))),
+      el('tbody', {}, rows.map((r) => {
+        return el('tr', { class: r.lvl === 'overdue' ? 'bad' : '' }, el('td', {}, r.t), el('td', { class: 'num' }, h1(r.have)), el('td', { class: 'num' }, h1(r.need)),
+          el('td', { class: 'num' }, h1(Math.max(0, r.need - r.have))), el('td', {}, el('meter', { class: 'bar', min: '0', max: String(r.need || 1), value: String(Math.min(r.have, r.need || 1)) })));
+      })))),
+    (st.next || []).length ? el('div', { class: 'bd' }, el('h3', {}, 'Coming due'), (st.next || []).map((i) => el('div', { class: 'lvl-' + (i.lvl || 'ok') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))) : '');
+}
+
+async function viewRecency() {
+  const snap = await fbSnap('Recency');
+  if (!snap) return;
+  if (!snap.recency) return needsUpdate('Recency', snap);
+  fbCard('Recency', snap, el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Item', 'Last', 'Due', 'Status'].map((t) => el('th', {}, t)))),
+    el('tbody', {}, snap.recency.map((r) => el('tr', { class: r.lvl === 'overdue' ? 'bad' : '' }, el('td', {}, r.t), el('td', {}, r.last ? fmtDate(r.last) : ''),
+      el('td', {}, r.due ? fmtDate(r.due) : ''), el('td', { class: 'lvl-' + (r.lvl || 'ok') }, r.lvl === 'overdue' ? 'Not current' : r.lvl === 'due' ? 'Due soon' : 'Current')))))));
+}
+
+async function viewQuals() {
+  const snap = await fbSnap('Qualifications');
+  if (!snap) return;
+  if (!snap.quals) return needsUpdate('Qualifications', snap);
+  fbCard('Qualifications', snap, el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Qualification', 'Date', 'Expires'].map((t) => el('th', {}, t)))),
+    el('tbody', {}, snap.quals.map((q) => el('tr', {}, el('td', {}, q.t), el('td', {}, q.d ? fmtDate(q.d) : ''), el('td', {}, q.exp ? fmtDate(q.exp) : '')))))));
 }
 
 // ---- Unit status (note 252 phase 1, read-only) ----
