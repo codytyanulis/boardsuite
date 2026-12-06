@@ -224,10 +224,10 @@ function renderApp() {
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
     label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Upload'),
-    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), isAdmin ? tab('push', 'Unit flights') : null,
+    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), tab('upload-sb', 'Upload'), isAdmin ? tab('push', 'Unit flights') : null,
     el('div', { class: 'navend' }, tab('browser', 'This browser')));
   $('#nav').replaceChildren(nav);
-  const view = { log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, upload: viewUpload, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
+  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
   setMain(note('Loading…'));
   view().catch((e) => setMain(note('Error: ' + (e.message || e), 'warn')));
 }
@@ -542,46 +542,65 @@ async function prepare(file, forSB) {
   throw new Error(file.name + ': use .xlsx, .csv or .pdf (old .xls: open in Excel and save as .xlsx).');
 }
 
-async function viewUpload() {
+async function viewUpload(preset) {
   const p = needPersonal();
   if (!p) return;
-  const dest = el('select', {}, el('option', { value: 'FB' }, 'FlightBoard – my log'), el('option', { value: 'SB' }, 'StandsBoard – my unit'));
+  // Any file can go to FlightBoard, StandsBoard or both; each file has its own choice.
+  const APPS = { FB: 'FlightBoard', SB: 'StandsBoard', BOTH: 'Both apps' };
+  const pick = (v) => el('select', {}, Object.entries(APPS).map(([k, t]) => el('option', { value: k, selected: k === v }, t)));
+  const dest = pick(preset || S.upDest || 'BOTH');
+  dest.onchange = () => { S.upDest = dest.value; };
   const input = el('input', { type: 'file', multiple: true, accept: '.xlsx,.xlsm,.csv,.pdf' });
   const list = el('div');
-  const ready = [];
+  const items = [];
   const sendBtn = el('button', { disabled: true, onclick: async () => {
     sendBtn.disabled = true;
-    for (const f of ready) {
-      const name = `WebInbox-${f.dest}-${stamp()}-${f.name}`;
-      try { await putSide(p.id, name, f.bytes); f.status.textContent = 'Sent – open the app and tap Open on the banner.'; }
-      catch (e) { f.status.textContent = 'Failed: ' + (e.message || e); }
+    for (const it of items.filter((x) => !x.sent && x.out)) {
+      try {
+        for (const [app, out] of Object.entries(it.out)) await putSide(p.id, `WebInbox-${app}-${stamp()}-${out.name}`, out.bytes);
+        it.sent = true;
+        it.sel.disabled = true;
+        it.status.textContent = `Sent to ${APPS[it.sel.value]} – open the app and tap Open on the banner.`;
+      } catch (e) { it.status.textContent = 'Failed: ' + (e.message || e); }
     }
-    ready.length = 0;
-  } }, 'Send to the app');
+    sendBtn.disabled = !items.some((x) => !x.sent && x.out);
+  } }, 'Send');
+  async function prep(it) {
+    it.out = null;
+    it.status.textContent = 'Cleaning…';
+    it.status.className = 'note';
+    it.rep.replaceChildren();
+    sendBtn.disabled = true;
+    try {
+      const apps = it.sel.value === 'BOTH' ? ['FB', 'SB'] : [it.sel.value];
+      const out = {};
+      for (const a of apps) out[a] = await prepare(it.file, a === 'SB');
+      it.out = out;
+      const any = Object.values(out)[0];
+      it.status.textContent = `Ready for ${APPS[it.sel.value]} · ${Math.round(any.bytes.length / 1024)} KB`;
+      const report = [...new Set(Object.values(out).flatMap((o) => o.report))];
+      it.rep.replaceChildren(report.length ? el('ul', {}, report.map((t) => el('li', {}, t))) : note('No DoD ID, SSN or date-of-birth columns found.'));
+    } catch (e) { it.status.textContent = e.message || String(e); it.status.className = 'warn'; }
+    sendBtn.disabled = !items.some((x) => !x.sent && x.out);
+  }
   async function take(files) {
     for (const file of files) {
-      const status = el('span', { class: 'note' }, 'Cleaning…');
-      const box = el('div', { class: 'file' }, el('b', {}, file.name), ' ', status);
-      list.append(box);
-      try {
-        const out = await prepare(file, dest.value === 'SB');
-        ready.push({ ...out, dest: dest.value, status });
-        status.textContent = `Ready for ${dest.value === 'SB' ? 'StandsBoard' : 'FlightBoard'} · ${Math.round(out.bytes.length / 1024)} KB`;
-        if (out.report.length) box.append(el('ul', {}, out.report.map((t) => el('li', {}, t))));
-        else box.append(note('No DoD ID, SSN or date-of-birth columns found.'));
-      } catch (e) { status.textContent = e.message || String(e); status.className = 'warn'; }
+      const it = { file, sel: pick(dest.value), status: el('span', { class: 'note' }), rep: el('div'), out: null, sent: false };
+      it.sel.onchange = () => prep(it);
+      items.push(it);
+      list.append(el('div', { class: 'file' }, el('div', { class: 'row' }, el('b', {}, file.name), el('label', {}, 'Send to ', it.sel), it.status), it.rep));
+      await prep(it);
     }
-    sendBtn.disabled = !ready.length;
   }
   input.onchange = () => take([...input.files]);
-  const drop = el('div', { class: 'drop' }, 'Drop CAFRS reports here, or ', input);
+  const drop = el('div', { class: 'drop' }, 'Drop any CAFRS report or document here, or ', input);
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); take([...e.dataTransfer.files]); });
   setMain(el('section', { class: 'card' }, el('h2', {}, 'Upload'),
-    note('Flight Data (.xlsx, recommended), 2408-12, Individual Flight Hours, Unit Personnel Roster, 7120/7122, quals and the other reports the app takes. The app reads them with its own importer the next time it opens – you review there.'),
+    note('Send any report or document to FlightBoard, StandsBoard or both: Flight Data (.xlsx, recommended), 2408-12, Individual Flight Hours, Unit Personnel Roster, 7120/7122, quals and the other reports the apps take. Each app reads it with its own importer the next time it opens – you review there.'),
     el('p', { class: 'warn' }, 'Before anything leaves this computer: DoD ID (EDI_PI) and SSN columns are removed (StandsBoard gets a fingerprint instead), dates of birth are cut to the month, and the file is encrypted so only your devices can open it.'),
-    el('div', { class: 'row' }, el('label', {}, 'For ', dest)), drop, list, sendBtn));
+    el('div', { class: 'row' }, el('label', {}, 'Default for new files ', dest)), drop, list, sendBtn));
 }
 
 // ---- Unit flights (note 264) ----
