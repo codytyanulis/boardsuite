@@ -5,75 +5,91 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b0c09">
 <title>FlightBoard Log – BoardsSuite</title>
-<meta name="description" content="Your personal flight log for iPhone and iPad. These are the same tabs you see in the app.">
+<meta name="description" content="Your personal flight log for iPhone and iPad.">
 <link rel="icon" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/site.css">
 </head>
 <body style="--app:#6fdc8c">
-<header>
-  <div class="wrap">
-    <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
-    <nav aria-label="Main">
-      <a href="/flightboard" aria-current="page">FlightBoard</a>
-      <a href="/standsboard">StandsBoard</a>
+<aside class="side">
+  <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
+  <details class="menu" open>
+  <summary>Menu</summary>
+  <nav aria-label="Main">
+    <a class="navlabel" href="/flightboard"><img src="/img/flightboard-64.png" alt="">FlightBoard</a>
+    <a href="/flightboard#flight" data-app="flightboard" data-tab="flight">Flight</a>
+    <a href="/flightboard#status" data-app="flightboard" data-tab="status">Status</a>
+    <a href="/flightboard#hours" data-app="flightboard" data-tab="hours">Hours</a>
+    <a href="/flightboard#recency" data-app="flightboard" data-tab="recency">Recency</a>
+    <span class="navsub">More</span>
+    <a href="/flightboard#qualifications" data-app="flightboard" data-tab="qualifications">Qualifications</a>
+    <a href="/flightboard#uploads" data-app="flightboard" data-tab="uploads">Uploads</a>
+    <a href="/flightboard#flights-and-simulators" data-app="flightboard" data-tab="flights-and-simulators">Flights and Simulators</a>
+    <a class="navlabel" href="/standsboard"><img src="/img/standsboard-64.png" alt="">StandsBoard</a>
+    <a href="/standsboard#planner" data-app="standsboard" data-tab="planner">Planner</a>
+    <a href="/standsboard#progression" data-app="standsboard" data-tab="progression">Progression</a>
+    <a href="/standsboard#no-notice" data-app="standsboard" data-tab="no-notice">No-Notice</a>
+    <a href="/standsboard#currency" data-app="standsboard" data-tab="currency">Currency</a>
+    <span class="navsub">More</span>
+    <a href="/standsboard#gradeslips" data-app="standsboard" data-tab="gradeslips">Gradeslips</a>
+    <a href="/standsboard#roster" data-app="standsboard" data-tab="roster">Roster</a>
+    <a href="/standsboard#qualifications" data-app="standsboard" data-tab="qualifications">Qualifications</a>
+    <a href="/standsboard#uploads" data-app="standsboard" data-tab="uploads">Uploads</a>
+    <a href="/standsboard#write-ups" data-app="standsboard" data-tab="write-ups">Write-ups</a>
+    <a href="/standsboard#after-action-reviews" data-app="standsboard" data-tab="after-action-reviews">After Action Reviews</a>
+    <a href="/standsboard#profile-and-settings" data-app="standsboard" data-tab="profile-and-settings">Profile and Settings</a>
+    <a href="/standsboard#help" data-app="standsboard" data-tab="help">Help</a>
+    <div class="navend">
       <a href="/support">Support</a>
       <a href="/privacy">Privacy</a>
       <a class="btn" href="/app/">Open dashboard</a>
-    </nav>
-  </div>
-</header>
+    </div>
+  </nav>
+  </details>
+</aside>
+<div class="body">
 
 <main>
   <section class="page-head app-head wrap">
     <img src="/img/flightboard-256.png" alt="">
     <div>
       <h1>FlightBoard Log</h1>
-      <p>Your personal flight log for iPhone and iPad. These are the same tabs you see in the app.</p>
+      <p>Your personal flight log for iPhone and iPad.</p>
     </div>
   </section>
   <section class="wrap apptabs">
-    <div class="tablist" role="tablist" aria-label="FlightBoard Log tabs">
-      <button role="tab" id="t-0" aria-controls="p-0" aria-selected="true" tabindex="0">Flight</button>
-      <button role="tab" id="t-1" aria-controls="p-1" aria-selected="false" tabindex="-1">Status</button>
-      <button role="tab" id="t-2" aria-controls="p-2" aria-selected="false" tabindex="-1">Hours</button>
-      <button role="tab" id="t-3" aria-controls="p-3" aria-selected="false" tabindex="-1">Recency</button>
-      <span class="more" aria-hidden="true">More</span>
-      <button role="tab" id="t-4" aria-controls="p-4" aria-selected="false" tabindex="-1">Qualifications</button>
-      <button role="tab" id="t-5" aria-controls="p-5" aria-selected="false" tabindex="-1">Uploads</button>
-      <button role="tab" id="t-6" aria-controls="p-6" aria-selected="false" tabindex="-1">Flights and Simulators</button>
-    </div>
-    <div role="tabpanel" id="p-0" aria-labelledby="t-0" class="panel">
+
+    <div id="tab-flight" class="panel">
       <h2>Flight</h2>
       <p>Log a flight or record one live.</p>
       <ul><li>Record with GPS to draw your route, with sunset and weather</li><li>Add crew; seat and duty fill in from the roster</li><li>Send the flight to crewmembers in your org</li></ul>
     </div>
-    <div role="tabpanel" id="p-1" aria-labelledby="t-1" class="panel" hidden>
+    <div id="tab-status" class="panel" hidden>
       <h2>Status</h2>
       <p>Where you stand at a glance.</p>
       <ul><li>Semiannual minimums and progress</li><li>What&#x27;s coming due next</li></ul>
     </div>
-    <div role="tabpanel" id="p-2" aria-labelledby="t-2" class="panel" hidden>
+    <div id="tab-hours" class="panel" hidden>
       <h2>Hours</h2>
       <p>Your time, broken down any way you need.</p>
       <ul><li>Hours by month, condition, seat, duty and aircraft</li><li>Pie chart that compares what you choose</li><li>Ordnance totals when you fly something armed</li></ul>
     </div>
-    <div role="tabpanel" id="p-3" aria-labelledby="t-3" class="panel" hidden>
+    <div id="tab-recency" class="panel" hidden>
       <h2>Recency</h2>
       <p>Currency items and when each one runs out.</p>
       <ul><li>NVG, hoist and other currency with due dates</li><li>Notifications before something lapses</li></ul>
     </div>
-    <div role="tabpanel" id="p-4" aria-labelledby="t-4" class="panel" hidden>
+    <div id="tab-qualifications" class="panel" hidden>
       <h2>Qualifications</h2>
       <p>Your qualifications and FAA time in one place.</p>
       <ul><li>Dated qualifications from CAFRS imports</li><li>FAA time and logbook</li></ul>
     </div>
-    <div role="tabpanel" id="p-5" aria-labelledby="t-5" class="panel" hidden>
+    <div id="tab-uploads" class="panel" hidden>
       <h2>Uploads</h2>
       <p>Bring in your CAFRS reports.</p>
       <ul><li>Flight Data .xlsx, Individual Flight Hours and 2408-12 reports</li><li>Files sent from the web dashboard open here</li></ul>
     </div>
-    <div role="tabpanel" id="p-6" aria-labelledby="t-6" class="panel" hidden>
+    <div id="tab-flights-and-simulators" class="panel" hidden>
       <h2>Flights and Simulators</h2>
       <p>Every flight and simulator period you&#x27;ve logged.</p>
       <ul><li>Filter by aircraft, mission type and ammo</li><li>Totals update with the filters</li><li>Print or share your logbook</li></ul>
@@ -87,6 +103,7 @@
     <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a></span>
   </div>
 </footer>
+</div>
 <script src="/tabs.js"></script>
 </body>
 </html>
