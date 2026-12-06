@@ -145,3 +145,32 @@ th.num { text-align:right; }
 .bd td:first-child { white-space:nowrap; }
 .bd { margin-top:16px; }
 .bd h3 { font-size:14px; font-weight:600; color:var(--dim); margin:0 0 8px; text-transform:uppercase; letter-spacing:.06em; }
+
+/* Unit status: StandsBoard Planner look */
+.planner { --mono:ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; --pc:#33382a; --tan:#d9cfa4; --orange:#e2a13b; --green:#93b860; }
+.pl-title { font-family:var(--mono); letter-spacing:.3em; color:var(--tan); font-size:28px; margin:0 0 4px; }
+.pl-card { background:var(--pc); border-radius:22px; padding:18px 22px; margin:14px 0; }
+.pl-legend { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+.pl-tag { font-family:var(--mono); font-size:13px; font-weight:600; padding:3px 9px; border:1.5px solid currentColor; border-radius:6px; }
+.pl-tag.purple { color:var(--purple); } .pl-tag.blue { color:var(--blue); } .pl-tag.red { color:var(--bad); }
+.pl-red { font-family:var(--mono); color:var(--bad); font-weight:600; font-size:14px; }
+.pl-counts { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:14px; }
+.pl-count span { display:block; font-family:var(--mono); letter-spacing:.14em; color:var(--tan); font-size:13px; font-weight:600; }
+.pl-count b { font-family:var(--mono); font-size:44px; font-weight:800; line-height:1.1; }
+.red { color:var(--bad); } .orange { color:var(--orange); } .green { color:var(--green); } .blue { color:var(--blue); }
+.pl-month { font-family:var(--mono); letter-spacing:.25em; color:var(--tan); font-size:20px; margin:22px 0 0 4px; }
+.pl-month.red { color:var(--bad); }
+.pl-list { padding:4px 22px; }
+.pl-person { padding:14px 0; border-top:1px solid #454a39; } .pl-person:first-child { border-top:none; }
+.pl-name { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; background:none; border:none; padding:0; text-align:left; width:100%; cursor:pointer; font-family:var(--mono); color:var(--orange); font-size:17px; }
+.pl-name b { font-weight:700; } .pl-head { font-weight:600; }
+.pl-person.over .pl-name { color:var(--bad); }
+.pl-arrow { font-size:12px; }
+.pl-chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; padding-left:26px; }
+.pl-chip { font-family:var(--mono); font-size:12px; font-weight:600; padding:3px 9px; border:1.5px solid currentColor; border-radius:6px; color:var(--tan); }
+.pl-chip.due { color:var(--orange); } .pl-chip.overdue { color:var(--bad); } .pl-chip.done { color:var(--green); }
+.pl-meta { margin:12px 0 0 26px; font-family:var(--mono); font-size:13px; color:var(--dim); }
+.pl-missing { color:var(--bad); margin-top:6px; }
+.pl-item { margin-top:4px; } .pl-item.due { color:var(--orange); } .pl-item.overdue { color:var(--bad); }
+.pl-name, .pl-name:hover, .pl-name:focus { background:none !important; box-shadow:none; min-height:0; }
+.pl-name:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }

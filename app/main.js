@@ -447,32 +447,72 @@ async function viewUnit() {
       note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy of your roster status.')));
     return;
   }
+  // Same look as the StandsBoard Planner: legend, counts, then people grouped by month.
   const people = snap.people || [];
+  const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const FULL = ['', 'JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+  const now = new Date();
+  const thisMo = now.getMonth() + 1;
+  const isOver = (x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue');
+  const has = (x, re) => x.tags.some((t) => re.test(t));
   const filt = el('select', {}, ['All', 'Overdue', 'Due soon', 'Closeout / semi'].map((t) => el('option', { value: t }, t)));
   const search = el('input', { type: 'search', placeholder: 'Name' });
   const out = el('div');
-  const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const open = new Set();
+  const legend = el('div', { class: 'pl-card pl-legend' }, el('span', { class: 'pl-tag purple' }, 'CLOSEOUT DUE'), el('span', { class: 'pl-tag blue' }, 'SIGN 1ST SEMI'), el('span', { class: 'pl-red' }, 'RED = OVERDUE'));
+  const count = (t, n, c) => el('div', { class: 'pl-count' }, el('span', {}, t), el('b', { class: c }, String(n).padStart(2, '0')));
+  const counts = el('div', { class: 'pl-card pl-counts' },
+    count('BIRTH MONTH', people.filter((x) => x.bm === thisMo).length, 'red'),
+    count('IN WINDOW', people.filter((x) => x.items.some((i) => i.lvl === 'due')).length, 'orange'),
+    count('PROGRESSION', people.filter((x) => x.rl === 2 || x.rl === 3 || x.rl === '2' || x.rl === '3').length, 'green'),
+    count('TO SIGN', people.filter((x) => has(x, /SEMI|SIGN/i)).length, 'blue'),
+    count('CLOSEOUTS', people.filter((x) => has(x, /CLOSEOUT/i)).length, 'blue'),
+    count('OVERDUE', people.filter(isOver).length, 'red'));
+  function firstDue(x) {
+    const d = x.items.map((i) => i.due).filter(Boolean).sort()[0];
+    return d || '';
+  }
+  function head(x) {
+    if (x.overDays > 0) return `APART OVERDUE ${x.overDays} DAYS`;
+    const i = x.items.find((k) => k.due) || x.items[0];
+    if (!i) return x.tags.join(' · ');
+    return `${i.t}${i.due ? ' ' + fmtDate(i.due) : ''}`.toUpperCase();
+  }
+  function personRow(x) {
+    const k = x.name;
+    const over = isOver(x);
+    const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
+    const chips = el('div', { class: 'pl-chips' }, x.items.map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming') }, i.t.toUpperCase())));
+    const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
+      x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
+      el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
+    const row = el('div', { class: 'pl-person' + (over ? ' over' : '') + (open.has(k) ? ' open' : '') },
+      el('button', { class: 'pl-name', onclick: () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); } },
+        el('span', { class: 'pl-arrow' }, open.has(k) ? '▾' : '▸'), el('b', {}, x.name.toUpperCase()), el('span', { class: 'pl-head' }, head(x)), tags),
+      chips, open.has(k) ? meta : '');
+    return row;
+  }
   function draw() {
     const q = search.value.trim().toUpperCase();
     let list = people.filter((x) => !q || x.name.toUpperCase().includes(q));
-    if (filt.value === 'Overdue') list = list.filter((x) => x.overDays > 0 || x.items.some((i) => i.lvl === 'overdue'));
+    if (filt.value === 'Overdue') list = list.filter(isOver);
     if (filt.value === 'Due soon') list = list.filter((x) => x.items.some((i) => i.lvl === 'due'));
     if (filt.value === 'Closeout / semi') list = list.filter((x) => x.tags.length);
-    list.sort((a, b) => b.overDays - a.overDays || a.name.localeCompare(b.name));
-    const table = el('table', {}, el('thead', {}, el('tr', {}, ['Name', 'Aircraft', 'RL', 'Duties', 'Birth month', 'Tags', 'Overdue APART', 'Open items'].map((t) => el('th', {}, t)))),
-      el('tbody', {}, list.map((x) => el('tr', { class: x.overDays > 0 ? 'bad' : '' },
-        el('td', {}, x.name, x.dnif ? el('span', { class: 'pill' }, 'DNIF') : ''),
-        el('td', {}, x.ac), el('td', {}, 'RL' + x.rl), el('td', {}, x.duties.join(' ')), el('td', {}, MONTHS[x.bm] || ''),
-        el('td', {}, x.tags.map((t) => el('span', { class: 'pill ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t))),
-        el('td', {}, x.overDays > 0 ? `${x.overDays} days: ${x.overMissing.join(', ')}` : ''),
-        el('td', {}, x.items.slice(0, 6).map((i) => el('div', { class: 'lvl-' + i.lvl }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`)))))));
-    out.replaceChildren(note(`${list.length} of ${people.length} people`), el('div', { class: 'scroll' }, table));
+    const overdue = list.filter(isOver).sort((a, b) => b.overDays - a.overDays || a.name.localeCompare(b.name));
+    const rest = list.filter((x) => !isOver(x)).sort((a, b) => (firstDue(a) || '9999').localeCompare(firstDue(b) || '9999') || a.name.localeCompare(b.name));
+    const groups = [];
+    if (overdue.length) groups.push(['OVERDUE', overdue, true]);
+    const byMo = {};
+    for (const x of rest) { const d = firstDue(x); const key = d ? d.slice(0, 7) : 'zzzz'; (byMo[key] = byMo[key] || []).push(x); }
+    for (const key of Object.keys(byMo).sort()) groups.push([key === 'zzzz' ? 'NOTHING DUE' : `${FULL[+key.slice(5, 7)]} ${key.slice(0, 4)}`, byMo[key], false]);
+    out.replaceChildren(note(`${list.length} of ${people.length} people`), ...groups.map(([t, xs, red]) => el('section', {},
+      el('h3', { class: 'pl-month' + (red ? ' red' : '') }, t), el('div', { class: 'pl-card pl-list' }, xs.map(personRow)))));
   }
   filt.onchange = draw;
   search.oninput = draw;
   draw();
-  setMain(el('section', { class: 'card' }, el('h2', {}, 'Unit status'),
-    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), el('div', { class: 'row' }, filt, search), out));
+  setMain(el('section', { class: 'planner' }, el('h2', { class: 'pl-title' }, 'UNIT STATUS'),
+    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), legend, counts, el('div', { class: 'row' }, filt, search), out));
 }
 
 // ---- Upload (note 263) ----
