@@ -110,7 +110,8 @@ tr.bad td:first-child { box-shadow:inset 3px 0 0 var(--bad); }
 .htot { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; padding:18px 22px 22px; background:#13251a; border-top:1px solid var(--line); }
 .htot span { display:block; font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--dim); }
 .htot b { font-size:32px; font-weight:700; color:#fff; font-variant-numeric:tabular-nums; }
-.hgrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:4px 22px; align-items:start; }
+.hgrid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 22px; align-items:start; }
+.hcol { display:flex; flex-direction:column; min-width:0; }
 .hsec h3 { font-size:19px; font-weight:600; color:var(--dim); margin:18px 0 10px 12px; }
 .hcard { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:8px 22px; }
 .htotal { display:flex; justify-content:space-between; padding:14px 0; border-bottom:1px solid var(--line2); color:var(--ink); font-size:17px; }
@@ -136,7 +137,8 @@ tr.bad td:first-child { box-shadow:inset 3px 0 0 var(--bad); }
 .dleg i { width:14px; height:14px; border-radius:4px; grid-row:span 3; margin-top:3px; }
 .dleg span { font-size:13px; letter-spacing:.12em; font-weight:700; } .dleg b { font-size:24px; color:#fff; } .dleg em { font-style:normal; color:var(--dim); font-size:14px; }
 .dleg .day i { background:var(--day); } .dleg .day span { color:var(--day); } .dleg .nvg i { background:var(--g); } .dleg .nvg span { color:var(--g); }
-@media (max-width: 820px) { .hgrid { grid-template-columns:1fr; } .htot b { font-size:24px; } }
+@media (max-width: 1000px) { .hgrid { display:flex; flex-direction:column; } .hcol { display:contents; } .hcol > :nth-child(1) { order:1; } .hcol:last-child > :nth-child(1) { order:2; } .hcol:first-child > :nth-child(2) { order:3; } .hcol:last-child > :nth-child(2) { order:4; } .hcol:first-child > :nth-child(3) { order:5; } .hcol:last-child > :nth-child(3) { order:6; } .hcol:first-child > :nth-child(4) { order:7; } }
+@media (max-width: 820px) { .htot b { font-size:24px; } }
 .bar { width:140px; height:10px; }
 .bar::-webkit-meter-bar { background:var(--line); border:none; border-radius:5px; }
 .bar::-webkit-meter-optimum-value { background:var(--gold); border-radius:5px; }

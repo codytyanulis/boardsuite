@@ -403,14 +403,17 @@ async function viewHours() {
     const dutyName = (k) => (DUTY_NAMES[k] ? `${k} – ${DUTY_NAMES[k]}` : k);
     const missName = (k) => { const c = k.trim().charAt(0).toUpperCase(); return k.length > 2 && MISSION_NAMES[c] && k.toUpperCase().startsWith(MISSION_NAMES[c].toUpperCase()) ? `${c} – ${k}` : (MISSION_NAMES[k] ? `${k} – ${MISSION_NAMES[k]}` : k); };
     out.replaceChildren(el('div', { class: 'hhead' }, seg, tot),
+      // Two independent columns so a short box never leaves a gap under it (one column on phones, app order).
       el('div', { class: 'hgrid' },
-        dv,
-        hrSection('By Flight Mode', modes, total, { keep: true, head: totalRow, name: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][0] : k), color: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][1] : 'green') }),
-        wxTot ? hrSection('Weather (WX) by PC / PI', wxRows, wxTot, { keep: true, head: el('div', { class: 'htotal' }, el('span', {}, 'Total WX'), el('b', { class: 'dim' }, h1(wxTot) + ' hrs')), color: (k) => (k === 'PC' ? 'wx' : 'day') }) : '',
-        hrSection('By Duty Position', sumBy(list, (f) => (f.duty || '').toUpperCase()), total, { name: dutyName }),
-        hrSection('By Seat', Object.fromEntries(Object.entries(sumBy(list, (f) => f.seat)).sort((a, b) => a[0].localeCompare(b[0]))), total, { keep: true, name: (k) => SEAT_NAMES[k] || k }),
-        hrSection('By Aircraft', sumBy(list, (f) => f.ac), total),
-        hrSection('By Mission', sumBy(list, (f) => f.mission), total, { name: missName })));
+        el('div', { class: 'hcol' },
+          dv,
+          wxTot ? hrSection('Weather (WX) by PC / PI', wxRows, wxTot, { keep: true, head: el('div', { class: 'htotal' }, el('span', {}, 'Total WX'), el('b', { class: 'dim' }, h1(wxTot) + ' hrs')), color: (k) => (k === 'PC' ? 'wx' : 'day') }) : '',
+          hrSection('By Seat', Object.fromEntries(Object.entries(sumBy(list, (f) => f.seat)).sort((a, b) => a[0].localeCompare(b[0]))), total, { keep: true, name: (k) => SEAT_NAMES[k] || k }),
+          hrSection('By Mission', sumBy(list, (f) => f.mission), total, { name: missName })),
+        el('div', { class: 'hcol' },
+          hrSection('By Flight Mode', modes, total, { keep: true, head: totalRow, name: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][0] : k), color: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][1] : 'green') }),
+          hrSection('By Duty Position', sumBy(list, (f) => (f.duty || '').toUpperCase()), total, { name: dutyName }),
+          hrSection('By Aircraft', sumBy(list, (f) => f.ac), total))));
   }
   yearSel.onchange = draw;
   acSel.onchange = draw;
