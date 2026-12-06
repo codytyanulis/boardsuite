@@ -5,17 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy – BoardsSuite</title>
 <link rel="icon" href="/favicon.png">
+<meta name="theme-color" content="#0b0c09">
 <style>
-  body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1d1d1f; max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 28px; margin-bottom: 4px; }
-  h2 { font-size: 19px; margin-top: 32px; }
-  .muted { color: #6e6e73; font-size: 14px; }
-  a { color: #0066cc; }
-  li { margin: 4px 0; }
+:root { --bg:#0b0c09; --panel:#13150f; --raise:#1b1e15; --line:#262a1d; --line2:#33382a; --ink:#f3f1e7; --text:#dedbcc; --dim:#9c9883; --faint:#77745f; --gold:#d6b45c; --gold-hi:#e6c876; color-scheme:dark; }
+* { box-sizing:border-box; }
+body { margin:0; font:16px/1.6 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; }
+a { color:var(--gold); } a:hover { color:var(--gold-hi); }
+.wrap { max-width:1100px; margin:0 auto; padding:0 24px; }
+header { position:sticky; top:0; z-index:5; background:rgba(11,12,9,.85); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+header .wrap { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:12px; padding-bottom:12px; flex-wrap:wrap; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:600; font-size:17px; color:var(--ink); text-decoration:none; letter-spacing:-0.01em; }
+.brand img { width:34px; height:34px; border-radius:9px; }
+nav { display:flex; gap:22px; align-items:center; font-size:15px; flex-wrap:wrap; }
+nav a { color:var(--dim); text-decoration:none; } nav a:hover { color:var(--ink); }
+.btn { display:inline-flex; align-items:center; min-height:44px; background:var(--gold); color:#17160d !important; padding:10px 18px; border-radius:10px; font-weight:600; text-decoration:none; }
+.btn:hover { background:var(--gold-hi); }
+.btn.ghost { background:var(--raise); color:var(--ink) !important; border:1px solid var(--line2); }
+.btn.ghost:hover { border-color:var(--gold); }
+footer { color:var(--faint); font-size:14px; padding:28px 0 48px; border-top:1px solid var(--line); }
+footer .wrap { display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between; }
+footer a { color:var(--dim); }
+
+article { max-width:760px; padding:48px 24px 72px; }
+article h1 { font-size:36px; letter-spacing:-0.03em; color:var(--ink); margin:0 0 4px; font-weight:650; }
+article h2 { font-size:20px; margin-top:36px; color:var(--ink); font-weight:600; }
+article strong { color:var(--ink); }
+.muted { color:var(--faint); font-size:14px; }
+li { margin:6px 0; }
 </style>
 </head>
 <body>
-<p><a href="/">BoardsSuite</a></p>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
+    <nav aria-label="Main">
+      <a href="/#apps">Apps</a>
+      <a href="/#support">Support</a>
+      <a class="btn" href="/app/">Open dashboard</a>
+    </nav>
+  </div>
+</header>
+<article class="wrap">
 <h1>Privacy Policy</h1>
 <p class="muted">FlightBoard Log and StandsBoard · Effective November 15, 2026</p>
 
@@ -68,5 +98,12 @@
 <p>Questions or deletion requests: <a href="mailto:theboysandcompany@yahoo.com">theboysandcompany@yahoo.com</a></p>
 
 <p class="muted">FlightBoard Log and StandsBoard are not official U.S. Army products. CAFRS, the DA 7120 and the DA 7122 remain the official records.</p>
+</article>
+<footer>
+  <div class="wrap">
+    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a></span>
+    <a href="/">Home</a>
+  </div>
+</footer>
 </body>
 </html>
