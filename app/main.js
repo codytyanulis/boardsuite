@@ -218,14 +218,14 @@ async function start(session) {
 
 // ---------- app ----------
 
-const TABS = [
-  ['log', 'My log'], ['unit', 'Unit status'], ['upload', 'Upload'], ['push', 'Unit flights'], ['browser', 'This browser'],
-];
-
 function renderApp() {
   const isAdmin = orgs().some((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
-  const nav = el('nav', { class: 'tabs' }, TABS.filter(([k]) => k !== 'push' || isAdmin).map(([k, t]) =>
-    el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t)));
+  const tab = (k, t) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t);
+  const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
+  const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
+    label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('upload', 'Upload'),
+    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), isAdmin ? tab('push', 'Unit flights') : null,
+    el('div', { class: 'navend' }, tab('browser', 'This browser')));
   $('#nav').replaceChildren(nav);
   const view = { log: viewLog, unit: viewUnit, upload: viewUpload, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
   setMain(note('Loading…'));

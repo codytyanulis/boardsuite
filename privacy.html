@@ -5,17 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy Policy – BoardsSuite</title>
 <link rel="icon" href="/favicon.png">
+<meta name="theme-color" content="#0b0c09">
+<link rel="stylesheet" href="/site.css">
 <style>
-  body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #1d1d1f; max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 28px; margin-bottom: 4px; }
-  h2 { font-size: 19px; margin-top: 32px; }
-  .muted { color: #6e6e73; font-size: 14px; }
-  a { color: #0066cc; }
-  li { margin: 4px 0; }
+
+article.wrap { max-width:760px; padding-top:56px; padding-bottom:72px; margin-left:auto; margin-right:auto; }
+article h1 { font-size:36px; letter-spacing:-0.03em; color:var(--ink); margin:0 0 4px; font-weight:650; }
+article h2 { font-size:20px; margin-top:36px; color:var(--ink); font-weight:600; }
+article strong { color:var(--ink); }
+.muted { color:var(--faint); font-size:14px; }
+li { margin:6px 0; }
 </style>
 </head>
 <body>
-<p><a href="/">BoardsSuite</a></p>
+<aside class="side">
+  <a class="brand" href="/"><img src="/img/suite-64.png" alt="">BoardsSuite</a>
+  <details class="menu" open>
+  <summary>Menu</summary>
+  <nav aria-label="Main">
+    <div class="appswitch" role="tablist" aria-label="Apps">
+      <a href="/flightboard" data-switch="flightboard" role="tab"><img src="/img/flightboard-64.png" alt="">FlightBoard</a>
+      <a href="/standsboard" data-switch="standsboard" role="tab"><img src="/img/standsboard-64.png" alt="">StandsBoard</a>
+    </div>
+    <div class="navgroup" data-group="flightboard">
+      <a href="/flightboard#flight" data-app="flightboard" data-tab="flight">Flight</a>
+      <a href="/flightboard#status" data-app="flightboard" data-tab="status">Status</a>
+      <a href="/flightboard#hours" data-app="flightboard" data-tab="hours">Hours</a>
+      <a href="/flightboard#recency" data-app="flightboard" data-tab="recency">Recency</a>
+      <a href="/flightboard#qualifications" data-app="flightboard" data-tab="qualifications">Qualifications</a>
+      <a href="/flightboard#uploads" data-app="flightboard" data-tab="uploads">Uploads</a>
+      <a href="/flightboard#flights-and-simulators" data-app="flightboard" data-tab="flights-and-simulators">Flights and Simulators</a>
+    </div>
+    <div class="navgroup" data-group="standsboard">
+      <a href="/standsboard#planner" data-app="standsboard" data-tab="planner">Planner</a>
+      <a href="/standsboard#progression" data-app="standsboard" data-tab="progression">Progression</a>
+      <a href="/standsboard#no-notice" data-app="standsboard" data-tab="no-notice">No-Notice</a>
+      <a href="/standsboard#currency" data-app="standsboard" data-tab="currency">Currency</a>
+      <a href="/standsboard#gradeslips" data-app="standsboard" data-tab="gradeslips">Gradeslips</a>
+      <a href="/standsboard#roster" data-app="standsboard" data-tab="roster">Roster</a>
+      <a href="/standsboard#qualifications" data-app="standsboard" data-tab="qualifications">Qualifications</a>
+      <a href="/standsboard#uploads" data-app="standsboard" data-tab="uploads">Uploads</a>
+      <a href="/standsboard#write-ups" data-app="standsboard" data-tab="write-ups">Write-ups</a>
+      <a href="/standsboard#after-action-reviews" data-app="standsboard" data-tab="after-action-reviews">After Action Reviews</a>
+      <a href="/standsboard#profile-and-settings" data-app="standsboard" data-tab="profile-and-settings">Profile and Settings</a>
+      <a href="/standsboard#help" data-app="standsboard" data-tab="help">Help</a>
+    </div>
+    <div class="navend">
+      <a href="/support">Support</a>
+      <a href="/privacy" aria-current="page">Privacy</a>
+    </div>
+  </nav>
+  </details>
+</aside>
+<div class="body">
+<article class="wrap">
 <h1>Privacy Policy</h1>
 <p class="muted">FlightBoard Log and StandsBoard · Effective November 15, 2026</p>
 
@@ -68,5 +111,14 @@
 <p>Questions or deletion requests: <a href="mailto:theboysandcompany@yahoo.com">theboysandcompany@yahoo.com</a></p>
 
 <p class="muted">FlightBoard Log and StandsBoard are not official U.S. Army products. CAFRS, the DA 7120 and the DA 7122 remain the official records.</p>
+</article>
+<footer>
+  <div class="wrap">
+    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
+    <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a></span>
+  </div>
+</footer>
+</div>
+<script src="/tabs.js"></script>
 </body>
 </html>
