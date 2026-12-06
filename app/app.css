@@ -177,3 +177,4 @@ th.num { text-align:right; }
 .pl-person.k-purple .pl-name { color:var(--purple); } .pl-person.k-blue .pl-name { color:var(--blue); } .pl-person.k-teal .pl-name { color:#6cc4b4; }
 .pl-chev { margin-left:auto; color:var(--dim); font-size:24px; line-height:1; }
 .pl-chip.done { color:var(--green); }
+#who .whoname { color:var(--ink); font-weight:600; word-break:normal; }
