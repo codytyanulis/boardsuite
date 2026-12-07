@@ -812,7 +812,14 @@ async function viewFlier() {
   pick.addEventListener('change', draw);
   const bar = el('div', { class: 'row fl-bar' },
     admin.length > 1 ? el('label', {}, 'Org ', pick) : null,
-    el('button', { onclick: () => window.print() }, 'Print / Save PDF'));
+    el('button', { onclick: () => {
+      const f = out.querySelector('.flier'); if (!f) return;
+      const root = el('div', { id: 'print-root' }, f.cloneNode(true));
+      document.body.append(root); document.body.classList.add('printing');
+      const done = () => { root.remove(); document.body.classList.remove('printing'); window.removeEventListener('afterprint', done); };
+      window.addEventListener('afterprint', done);
+      setTimeout(() => { window.print(); setTimeout(done, 1000); }, 50);
+    } }, 'Print / Save PDF'));
   setMain(el('section', { class: 'card fl-card' }, el('h2', {}, 'Join flier'),
     note('One page with your org\'s join QR. Anyone who scans it sends a join request you accept in StandsBoard.'), bar, out));
   await draw();
