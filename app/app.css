@@ -198,11 +198,14 @@ th.num { text-align:right; }
 .fl-foot { margin-top:auto; width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:1.5cqw; color:#888; border-top:1px solid #ddd; padding-top:.12in; }
 .fl-apps { display:flex; align-items:center; gap:8px; }
 .fl-apps img { width:4cqw; height:4cqw; border-radius:8px; }
+#print-root { display:none; }
 @media print {
-  @page { size:Letter; margin:0; }
-  body { background:#fff !important; display:block !important; }
-  body * { visibility:hidden; }
-  .flier, .flier * { visibility:visible; }
-  .flier .fl-wm { opacity:.09; }
-  .flier { position:fixed; left:0; top:0; width:8.5in; height:11in; max-width:none; border-radius:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  @page { size:letter portrait; margin:.35in; }
+  :root { color-scheme:light !important; }
+  html, body { background:#fff !important; margin:0 !important; padding:0 !important; height:auto !important; }
+  body.printing { display:block !important; }
+  body.printing > *:not(#print-root) { display:none !important; }
+  body.printing #print-root { display:block !important; width:100%; }
+  #print-root .flier { position:relative; width:7.5in; height:9.9in; max-width:none; aspect-ratio:auto; margin:0 auto; border-radius:0; overflow:hidden; page-break-inside:avoid; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  #print-root .flier .fl-wm { opacity:.09; }
 }
