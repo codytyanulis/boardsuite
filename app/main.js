@@ -241,10 +241,10 @@ function renderApp() {
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
     label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Upload'),
-    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), tab('upload-sb', 'Upload'), isAdmin ? tab('push', 'Unit flights') : null,
+    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), tab('upload-sb', 'Upload'), isAdmin ? tab('push', 'Unit flights') : null, isAdmin ? tab('flier', 'Join flier') : null,
     el('div', { class: 'navend' }, tab('browser', 'This browser')));
   $('#nav').replaceChildren(nav);
-  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, browser: viewBrowser }[S.tab] || viewLog;
+  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser }[S.tab] || viewLog;
   setMain(note('Loading…'));
   view().catch((e) => setMain(note('Error: ' + (e.message || e), 'warn')));
 }
@@ -757,6 +757,65 @@ async function viewPush() {
     note('Upload the unit-wide Flight Data export. Each member gets only their own rows, encrypted to their own app – other members can\'t read them. The DoD ID is used here to match people (fingerprint) and never leaves this computer.'),
     note(`${links.length} member(s) linked · ${Object.keys(pubs).length} with an app key. Accepting a join request in StandsBoard links the roster match.`),
     el('div', { class: 'drop' }, 'Flight Data .xlsx: ', input), out, el('hr'), cleanup));
+}
+
+// ---- Join flier (note 278) ----
+
+function qrSVG(text) {
+  const q = window.qrcode(0, 'M');
+  q.addData(text); q.make();
+  const n = q.getModuleCount();
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `-2 -2 ${n + 4} ${n + 4}`);
+  svg.setAttribute('shape-rendering', 'crispEdges');
+  const bg = document.createElementNS(ns, 'rect');
+  bg.setAttribute('x', -2); bg.setAttribute('y', -2); bg.setAttribute('width', n + 4); bg.setAttribute('height', n + 4); bg.setAttribute('fill', '#fff');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', d); path.setAttribute('fill', '#000');
+  svg.append(bg, path);
+  return svg;
+}
+
+async function viewFlier() {
+  const admin = orgs().filter((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
+  if (!admin.length) { setMain(note('Only org admins can print the join flier.')); return; }
+  const pick = el('select', {}, admin.map((o) => el('option', { value: o.id }, o.name)));
+  const out = el('div');
+  const draw = async () => {
+    const org = admin.find((o) => o.id === pick.value) || admin[0];
+    out.replaceChildren(note('Loading…'));
+    const { data: code, error } = await sb.rpc('get_join_code', { p_board: org.id });
+    if (error) { out.replaceChildren(note('Couldn\'t load the join code: ' + error.message, 'warn')); return; }
+    if (!code) { out.replaceChildren(note('Join code is off for ' + org.name + '. Turn it on in StandsBoard → Roster → org Join QR, then come back.', 'warn')); return; }
+    const shown = String(code).replace(/^ORG/, 'ORG ');
+    const page = el('div', { class: 'flier' },
+      el('img', { class: 'fl-wm', src: 'flier-logo.png', alt: '' }),
+      el('div', { class: 'fl-kick' }, 'Join our unit on StandsBoard'),
+      el('h1', {}, org.name),
+      el('p', { class: 'fl-sub' }, 'Scan to link your FlightBoard log to the unit'),
+      el('div', { class: 'fl-qr' }, qrSVG('flightboard://join?j=' + code)),
+      el('div', { class: 'fl-codel' }, 'Or enter code'),
+      el('div', { class: 'fl-code' }, shown),
+      el('ol', {},
+        el('li', {}, 'Open ', el('b', {}, 'FlightBoard'), ' or ', el('b', {}, 'StandsBoard'), ' and go to ', el('b', {}, 'Org'), '.'),
+        el('li', {}, 'Tap ', el('b', {}, 'Scan code'), ' and point at the QR, or type the code.'),
+        el('li', {}, 'Confirm your ', el('b', {}, 'full name'), ' and ', el('b', {}, 'birth month'), '.'),
+        el('li', {}, 'An admin accepts your request. A banner shows when you\'re in.')),
+      el('div', { class: 'fl-foot' },
+        el('span', { class: 'fl-apps' }, el('img', { src: '/img/flightboard-64.png', alt: '' }), el('img', { src: '/img/standsboard-64.png', alt: '' }), 'Board Suite · boardssuite.com'),
+        el('span', {}, 'No DoD ID needed · Printed ' + fmtDate(new Date()))));
+    out.replaceChildren(page);
+  };
+  pick.addEventListener('change', draw);
+  const bar = el('div', { class: 'row fl-bar' },
+    admin.length > 1 ? el('label', {}, 'Org ', pick) : null,
+    el('button', { onclick: () => window.print() }, 'Print / Save PDF'));
+  setMain(el('section', { class: 'card fl-card' }, el('h2', {}, 'Join flier'),
+    note('One page with your org\'s join QR. Anyone who scans it sends a join request you accept in StandsBoard.'), bar, out));
+  await draw();
 }
 
 // ---- This browser ----

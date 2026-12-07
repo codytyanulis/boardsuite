@@ -180,3 +180,29 @@ th.num { text-align:right; }
 .pl-chev { margin-left:auto; color:var(--dim); font-size:24px; line-height:1; }
 .pl-chip.done { color:var(--green); }
 #who .whoname { color:var(--ink); font-weight:600; word-break:normal; }
+
+/* Join flier (note 278) – a white Letter page, printable */
+.fl-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:10px 0 18px; }
+.flier { position:relative; overflow:hidden; width:100%; max-width:8.5in; aspect-ratio:8.5/11; margin:0 auto; background:#fff; color:#1d1f16; border-top:.28in solid #3e4622; border-radius:6px; padding:.5in .7in .4in; display:flex; flex-direction:column; align-items:center; text-align:center; font-family:-apple-system, "Helvetica Neue", Arial, sans-serif; container-type:inline-size; }
+.flier > * { position:relative; z-index:1; }
+.flier .fl-wm { position:absolute; z-index:0; left:50%; top:55%; width:95%; transform:translate(-50%,-50%); opacity:.13; pointer-events:none; }
+.fl-kick { margin-top:.15in; font-size:2cqw; letter-spacing:.22em; text-transform:uppercase; color:#7d8c45; font-weight:700; }
+.flier h1 { font-size:5.6cqw; margin:.1in 0 .04in; line-height:1.1; color:#1d1f16; }
+.fl-sub { font-size:2.4cqw; color:#555; margin:0; }
+.fl-qr { margin:.3in 0 .15in; padding:.22in; background:#fff; border:3px solid #d6b45c; border-radius:22px; width:52%; }
+.fl-qr svg { display:block; width:100%; height:auto; }
+.fl-codel { font-size:1.6cqw; color:#777; text-transform:uppercase; letter-spacing:.15em; }
+.fl-code { font:700 4.2cqw ui-monospace, "SF Mono", Menlo, monospace; letter-spacing:.12em; }
+.flier ol { text-align:left; font-size:2.15cqw; line-height:1.55; margin:.3in 0 0; padding-left:1.3em; }
+.flier ol b { color:#3e4622; }
+.fl-foot { margin-top:auto; width:100%; display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:1.5cqw; color:#888; border-top:1px solid #ddd; padding-top:.12in; }
+.fl-apps { display:flex; align-items:center; gap:8px; }
+.fl-apps img { width:4cqw; height:4cqw; border-radius:8px; }
+@media print {
+  @page { size:Letter; margin:0; }
+  body { background:#fff !important; display:block !important; }
+  body * { visibility:hidden; }
+  .flier, .flier * { visibility:visible; }
+  .flier .fl-wm { opacity:.09; }
+  .flier { position:fixed; left:0; top:0; width:8.5in; height:11in; max-width:none; border-radius:0; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+}
