@@ -4,6 +4,7 @@
 import * as C from './crypto.js';
 import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
+import { slidePPTX } from './slide289.js?v=19';
 
 const SUPABASE_URL = 'https://ietmngulhidenyzhjuqj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';
@@ -259,14 +260,14 @@ function renderApp() {
   const tab = (k, t) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t);
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
-    label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Upload'),
+    label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Uploads'),
     label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Planner'), tab('sb-prog', 'Progression'), tab('sb-nn', 'No-Notice'),
     S.sbCurOff ? null : tab('sb-cur', 'Currency'), tab('sb-slips', 'Gradeslips'), tab('sb-roster', 'Roster'), tab('sb-quals', 'Qualifications'),
-    tab('upload-sb', 'Uploads'), tab('sb-wu', 'Write-ups'), tab('sb-aar', 'After Action Reviews'),
+    tab('upload-sb', 'Documents'), tab('sb-wu', 'Write-ups'), tab('sb-aar', 'After Action Reviews'),
     isAdmin ? tab('push', 'Unit flights') : null, isAdmin ? tab('flier', 'Join flier') : null, tab('browser', 'Profile and Settings'), tab('sb-help', 'Help'),
     el('div', { class: 'navend' }));
   $('#nav').replaceChildren(nav);
-  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser,
+  const view = { 'upload-sb': viewSBDocs, upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser,
     'sb-prog': viewSBProg, 'sb-nn': viewSBNN, 'sb-cur': viewSBCur, 'sb-slips': viewSBSlips, 'sb-roster': viewSBRoster,
     'sb-quals': viewSBQuals, 'sb-wu': viewSBWriteUps, 'sb-aar': viewSBAARs, 'sb-help': viewSBHelp }[S.tab] || viewLog;
   // Switching tabs shows "Loading…"; redrawing the same tab (a refresh) swaps the content in place.
@@ -562,7 +563,8 @@ async function viewUnit() {
     const extra = [];
     if (x.rr) extra.push(el('span', { class: 'pl-chip ' + (x.rr.done ? 'done' : 'teal'), title: `Records review · ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)}` }, (x.rr.done ? '✓ ' : '☐ ') + 'RECORDS REVIEW'));
     if (x.cl != null) extra.push(el('span', { class: 'pl-chip ' + (x.cl ? 'done' : 'purple'), title: 'Closeout checklist' }, (x.cl ? '✓ ' : '☐ ') + 'CLOSEOUT CHECKLIST'));
-    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())), ...extra);
+    const lv = (i) => shownLvl(i) || 'upcoming';
+    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[lv(a)] ?? 2) - (rank[lv(b)] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + lv(i), title: i.t + (i.last ? ' · done ' + fmtDate(i.last) : '') + (i.due ? ' · due ' + fmtDate(i.due) : '') }, (lv(i) === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())), ...extra);
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
       el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))),
@@ -626,7 +628,7 @@ async function prepare(file, forSB) {
   throw new Error(file.name + ': use .xlsx, .csv or .pdf (old .xls: open in Excel and save as .xlsx).');
 }
 
-async function viewUpload(preset) {
+async function viewUpload(preset, before) {
   const p = needPersonal();
   if (!p) return;
   // Any file can go to FlightBoard, StandsBoard or both; each file has its own choice.
@@ -681,10 +683,41 @@ async function viewUpload(preset) {
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); take([...e.dataTransfer.files]); });
-  setMain(el('section', { class: 'card' }, el('h2', {}, 'Upload'),
+  setMain(...(before ? [before] : []), el('section', { class: 'card' }, el('h2', {}, before ? 'Upload' : 'Uploads'),
     note('Send any report or document to FlightBoard, StandsBoard or both: Flight Data (.xlsx, recommended), 2408-12, Individual Flight Hours, Unit Personnel Roster, 7120/7122, quals and the other reports the apps take. Each app reads it with its own importer the next time it opens – you review there.'),
     el('p', { class: 'warn' }, 'Before anything leaves this computer: DoD ID (EDI_PI) and SSN columns are removed (StandsBoard gets a fingerprint instead), dates of birth are cut to the month, and the file is encrypted so only your devices can open it.'),
     el('div', { class: 'row' }, el('label', {}, 'Default for new files ', dest)), drop, list, sendBtn));
+}
+
+// ---- Documents (note 289): StandsBoard Upload + Export, like the app ----
+async function viewSBDocs() {
+  const p = needPersonal();
+  if (!p) return;
+  let snap = null;
+  try { snap = await sideJSON(p.id, 'WebDash-SB.json'); } catch (_) { /* none yet */ }
+  const msg = el('p', { class: 'note' });
+  const card = el('section', { class: 'card' }, el('h2', {}, 'Export'), el('h3', {}, 'Training meeting slide'),
+    note('PowerPoint (.pptx): people in progression with the date they must reach the next RL, and APART windows grouped like the Planner. Same rows as StandsBoard → Documents → Export. Names, RL and dates only.'));
+  if (!snap || !snap.slide) {
+    card.append(note(snap ? 'Update StandsBoard to 2.0.20 and open it once (signed in) – then the slide can be downloaded here.' : 'Nothing here yet. Open StandsBoard (signed in) after approving this browser.'));
+  } else {
+    const made = snap.made ? new Date(snap.made) : new Date();
+    const sub = 'As of ' + fmtDate(made) + (snap.slide.unit ? ' · ' + snap.slide.unit : '');
+    const btn = el('button', { class: 'primary', onclick: async () => {
+      btn.disabled = true;
+      try {
+        const bytes = await slidePPTX('Training Meeting', sub, snap.slide.rows || []);
+        const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }));
+        const a = el('a', { href: url, download: `Training Meeting ${made.toISOString().slice(0, 10)}.pptx` });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        msg.textContent = 'Downloaded.';
+      } catch (e) { msg.textContent = 'Could not build the slide: ' + (e.message || e); }
+      btn.disabled = false;
+    } }, 'Download training meeting slide (.pptx)');
+    card.append(note(`Data from StandsBoard · ${fmtDate(made)} ${fmtTime(made)} · ${(snap.slide.rows || []).filter((r) => !r.b).length} rows`), btn, msg);
+  }
+  return viewUpload('SB', card);
 }
 
 // ---- Unit flights (note 264) ----
@@ -946,6 +979,8 @@ function sbSearch(onInput) {
   return i;
 }
 const LVL_TEXT = { overdue: 'Overdue', due: 'Due', upcoming: 'Upcoming', done: 'Done', unknown: '' };
+// Completed = done this window, or done before and not due again yet (upcoming with a last date).
+function shownLvl(i) { return i.lvl === 'done' || (i.lvl === 'upcoming' && i.last) ? 'done' : i.lvl; }
 
 async function viewSBProg() {
   const snap = await sbSnap('Progression');
@@ -1019,7 +1054,7 @@ async function viewSBRoster() {
   const search = sbSearch(draw);
   function detail(x) {
     const rows = (x.all || []).map((i) => el('tr', {},
-      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + i.lvl }, LVL_TEXT[i.lvl] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due))));
+      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + shownLvl(i) }, LVL_TEXT[shownLvl(i)] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due))));
     if (x.rr) rows.push(el('tr', {}, el('td', {}, `Records review (window ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)})`), el('td', {}, 'No-notice'),
       el('td', { class: x.rr.done ? 'lvl-done' : 'lvl-due' }, x.rr.done ? 'Done' : 'Open'), el('td', {}, ''), el('td', {}, dd(x.rr.end))));
     if (x.cl != null) rows.push(el('tr', {}, el('td', {}, 'Closeout checklist'), el('td', {}, 'Closeout'),
@@ -1081,7 +1116,7 @@ async function viewSBHelp() {
     el('p', {}, 'This dashboard is a read-only copy of StandsBoard and FlightBoard. Make changes in the apps; they show up here the next time the app is opened while signed in.'),
     el('ul', {},
       el('li', {}, 'Tabs say "Update … and open it once" until your phone has a version that sends that tab.'),
-      el('li', {}, 'Uploads: drop CAFRS files here; they are scrubbed and encrypted in this browser, then open in the app.'),
+      el('li', {}, 'Documents: download the training meeting slide (.pptx); Upload: drop CAFRS files here; they are scrubbed and encrypted in this browser, then open in the app.'),
       el('li', {}, 'Profile and Settings: approve or remove this browser.')),
     el('p', {}, el('a', { href: '/support', target: '_blank' }, 'Support and FAQ'), ' · ', el('a', { href: '/privacy', target: '_blank' }, 'Privacy'), ' · ', el('a', { href: '/terms', target: '_blank' }, 'Terms'))));
 }
