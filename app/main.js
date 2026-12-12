@@ -537,8 +537,10 @@ async function viewUnit() {
     }
     return t.replace(/\s*\([^)]*\)\s*$/, '');
   }
+  // 274/310/277 (SB 2.0.19): records review window, short-hours line, closeout checklist.
+  const rrOpen = (x) => x.rr && !x.rr.done;
   function firstDue(x) {
-    const d = x.items.map((i) => i.due).filter(Boolean).sort()[0];
+    const d = [...x.items.map((i) => i.due), rrOpen(x) ? x.rr.start : ''].filter(Boolean).sort()[0];
     return d || '';
   }
   function head(x) {
@@ -557,15 +559,20 @@ async function viewUnit() {
     const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
     const rank = { overdue: 0, due: 1, upcoming: 2, done: 3 };
     const chipList = x.all ? x.all.filter((i) => ['overdue', 'due', 'upcoming', 'done'].includes(i.lvl)) : x.items;
-    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())));
+    const extra = [];
+    if (x.rr) extra.push(el('span', { class: 'pl-chip ' + (x.rr.done ? 'done' : 'teal'), title: `Records review · ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)}` }, (x.rr.done ? '✓ ' : '☐ ') + 'RECORDS REVIEW'));
+    if (x.cl != null) extra.push(el('span', { class: 'pl-chip ' + (x.cl ? 'done' : 'purple'), title: 'Closeout checklist' }, (x.cl ? '✓ ' : '☐ ') + 'CLOSEOUT CHECKLIST'));
+    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())), ...extra);
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
-      el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
-    const kind = over ? 'over' : has(x, /CLOSEOUT/i) ? 'k-purple' : has(x, /SEMI|SIGN/i) ? 'k-blue' : x.items.some((i) => /NO-?NOTICE/i.test(i.t)) ? 'k-teal' : '';
+      el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))),
+      x.rr ? el('div', { class: 'pl-item ' + (x.rr.done ? 'done' : 'teal') }, `RECORDS REVIEW · ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)}${x.rr.done ? ' · done' : ''}`) : '',
+      x.cl != null ? el('div', { class: 'pl-item ' + (x.cl ? 'done' : 'purple') }, 'Closeout checklist' + (x.cl ? ' · done' : ' · not done')) : '');
+    const kind = over ? 'over' : has(x, /CLOSEOUT/i) ? 'k-purple' : has(x, /SEMI|SIGN/i) ? 'k-blue' : x.items.some((i) => /NO-?NOTICE/i.test(i.t)) || rrOpen(x) ? 'k-teal' : '';
     const row = el('div', { class: 'pl-person ' + kind + (open.has(k) ? ' open' : '') },
       el('button', { class: 'pl-name', onclick: () => { if (open.has(k)) open.delete(k); else open.add(k); draw(); } },
         el('span', { class: 'pl-arrow' }, open.has(k) ? '▾' : '▸'), el('b', {}, x.name.toUpperCase()), el('span', { class: 'pl-head' }, head(x)), tags, el('span', { class: 'pl-chev' }, '›')),
-      chips, open.has(k) ? meta : '');
+      x.short ? el('div', { class: 'pl-short' }, x.short) : '', chips, open.has(k) ? meta : '');
     return row;
   }
   function draw() {
@@ -963,9 +970,10 @@ async function viewSBNN() {
   sbCard('No-Notice Evaluations', snap,
     el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', {}, pct + '%'), el('span', {}, `${done} of ${people.length} in the last 12 months`))),
     el('h3', {}, 'Windows'),
-    sbTable(['Name', 'Window', 'Last no-notice', 'Status'], people.filter((x) => x.nn).sort((a, b) => (a.nn.start || 'z').localeCompare(b.nn.start || 'z')).map((x) => el('tr', { class: x.nn.missed ? 'bad' : '' },
+    sbTable(['Name', 'Window', 'Last no-notice', 'Status', 'Records review'], people.filter((x) => x.nn).sort((a, b) => (a.nn.start || 'z').localeCompare(b.nn.start || 'z')).map((x) => el('tr', { class: x.nn.missed ? 'bad' : '' },
       el('td', {}, sbName(x)), el('td', {}, x.nn.start ? `${fmtDate(x.nn.start)} – ${fmtDate(x.nn.end)}` : ''), el('td', {}, dd(x.nn.last)),
-      el('td', { class: x.nn.missed ? 'lvl-overdue' : '' }, x.nn.missed ? 'Window missed' : x.nn.last && x.nn.last >= yearAgo ? 'Done' : '')))),
+      el('td', { class: x.nn.missed ? 'lvl-overdue' : '' }, x.nn.missed ? 'Window missed' : x.nn.last && x.nn.last >= yearAgo ? 'Done' : ''),
+      el('td', { class: x.rr ? (x.rr.done ? 'lvl-done' : 'lvl-due') : '' }, x.rr ? (x.rr.done ? '✓ Reviewed' : 'Not reviewed') : '')))),
     el('h3', {}, 'Recent no-notice evaluations'),
     recent.length ? sbTable(['Date', 'Name', 'Evaluation', 'Result', 'Evaluator'], recent.slice(0, 100).map(({ x, e }) => el('tr', {},
       el('td', {}, dd(e.d)), el('td', {}, sbName(x)), el('td', {}, e.t), el('td', {}, e.res), el('td', {}, e.by)))) : note('None logged.'));
@@ -1010,8 +1018,13 @@ async function viewSBRoster() {
   const open = new Set();
   const search = sbSearch(draw);
   function detail(x) {
-    return el('tr', {}, el('td', { colspan: '8' }, sbTable(['Requirement', 'Group', 'Status', 'Last', 'Due'], (x.all || []).map((i) => el('tr', {},
-      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + i.lvl }, LVL_TEXT[i.lvl] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due)))))));
+    const rows = (x.all || []).map((i) => el('tr', {},
+      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + i.lvl }, LVL_TEXT[i.lvl] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due))));
+    if (x.rr) rows.push(el('tr', {}, el('td', {}, `Records review (window ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)})`), el('td', {}, 'No-notice'),
+      el('td', { class: x.rr.done ? 'lvl-done' : 'lvl-due' }, x.rr.done ? 'Done' : 'Open'), el('td', {}, ''), el('td', {}, dd(x.rr.end))));
+    if (x.cl != null) rows.push(el('tr', {}, el('td', {}, 'Closeout checklist'), el('td', {}, 'Closeout'),
+      el('td', { class: x.cl ? 'lvl-done' : 'lvl-due' }, x.cl ? 'Done' : 'Open'), el('td', {}, ''), el('td', {}, '')));
+    return el('tr', {}, el('td', { colspan: '8' }, x.short ? el('p', { class: 'lvl-due' }, x.short) : '', sbTable(['Requirement', 'Group', 'Status', 'Last', 'Due'], rows)));
   }
   function draw() {
     const q = search.value.toLowerCase();
