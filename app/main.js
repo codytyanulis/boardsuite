@@ -208,6 +208,8 @@ async function loadMe() {
 
 async function start(session) {
   clearInterval(S.poll);
+  const run = S.run = (S.run || 0) + 1;   // only the newest start may draw the page
+  S.rendered = false;
   S.uid = session.user.id;
   S.me = '';
   S.UID = S.uid.toUpperCase();
@@ -218,15 +220,22 @@ async function start(session) {
   try {
     S.id = await C.identity(S.UID);
     await loadBoards();
+    if (run !== S.run) return;
     if (!S.boards.length) { setMain(note('No boards yet. Sign in once in FlightBoard or StandsBoard first.')); return; }
     await postKeyAndUnwrap();
-  } catch (e) { setMain(note('Couldn\'t load: ' + (e.message || e), 'warn')); return; }
+  } catch (e) { if (run === S.run) setMain(note('Couldn\'t load: ' + (e.message || e), 'warn')); return; }
+  if (run !== S.run) return;
   if (!Object.keys(S.keys).length) {
     showWaiting();
-    S.poll = setInterval(async () => {
+    // Waiting for approval: check every 8 s, then stop. The timer clears itself (not S.poll), so a second
+    // start can never leave one running that redraws the page every 8 s.
+    const run = S.run;
+    const t = setInterval(async () => {
+      if (run !== S.run) { clearInterval(t); return; }
       try { await postKeyAndUnwrap(); } catch (_) { return; }
-      if (Object.keys(S.keys).length) { clearInterval(S.poll); renderApp(); }
+      if (Object.keys(S.keys).length) { clearInterval(t); if (run === S.run && !S.rendered) renderApp(); }
     }, 8000);
+    S.poll = t;
     return;
   }
   renderApp();
@@ -235,6 +244,7 @@ async function start(session) {
 // ---------- app ----------
 
 function renderApp() {
+  S.rendered = true;
   loadMe();
   const isAdmin = orgs().some((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
   const tab = (k, t) => el('button', { class: S.tab === k ? 'on' : '', onclick: () => { S.tab = k; renderApp(); } }, t);
@@ -875,6 +885,10 @@ async function viewBrowser() {
 // ---------- boot ----------
 
 sb.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.uid = ''; $('#nav').replaceChildren(); showSignIn(); return; }
-  if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && S.uid !== session.user.id) setTimeout(() => start(session), 0);
+  if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.run = (S.run || 0) + 1; S.uid = ''; S.starting = ''; $('#nav').replaceChildren(); showSignIn(); return; }
+  // Token refreshes and tab switches fire SIGNED_IN again: start only once per account.
+  if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && S.starting !== session.user.id) {
+    S.starting = session.user.id;
+    setTimeout(() => start(session), 0);
+  }
 });
