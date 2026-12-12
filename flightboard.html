@@ -21,13 +21,16 @@
       <a href="/standsboard" data-switch="standsboard" role="tab"><img src="/img/standsboard-64.png" alt="">StandsBoard</a>
     </div>
     <div class="navgroup" data-group="flightboard">
-      <a href="/flightboard#flight" data-app="flightboard" data-tab="flight">Flight</a>
+      <a href="/flightboard#mfd" data-app="flightboard" data-tab="mfd">MFD</a>
       <a href="/flightboard#status" data-app="flightboard" data-tab="status">Status</a>
       <a href="/flightboard#hours" data-app="flightboard" data-tab="hours">Hours</a>
       <a href="/flightboard#recency" data-app="flightboard" data-tab="recency">Recency</a>
       <a href="/flightboard#qualifications" data-app="flightboard" data-tab="qualifications">Qualifications</a>
       <a href="/flightboard#uploads" data-app="flightboard" data-tab="uploads">Uploads</a>
       <a href="/flightboard#flights-and-simulators" data-app="flightboard" data-tab="flights-and-simulators">Flights and Simulators</a>
+      <a href="/flightboard#fighter-management" data-app="flightboard" data-tab="fighter-management">Fighter Management</a>
+      <a href="/flightboard#profile-and-settings" data-app="flightboard" data-tab="profile-and-settings">Profile and Settings</a>
+      <a href="/flightboard#help" data-app="flightboard" data-tab="help">Help</a>
     </div>
     <div class="navgroup" data-group="standsboard">
       <a href="/standsboard#planner" data-app="standsboard" data-tab="planner">Planner</a>
@@ -46,6 +49,7 @@
     <div class="navend">
       <a href="/support">Support</a>
       <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
     </div>
   </nav>
   </details>
@@ -62,8 +66,8 @@
   </section>
   <section class="wrap apptabs">
 
-    <div id="tab-flight" class="panel">
-      <h2>Flight</h2>
+    <div id="tab-mfd" class="panel">
+      <h2>MFD</h2>
       <p>Log a flight or record one live.</p>
       <ul><li>Record with GPS to draw your route, with sunset and weather</li><li>Add crew; seat and duty fill in from the roster</li><li>Send the flight to crewmembers in your org</li></ul>
     </div>
@@ -97,13 +101,28 @@
       <p>Every flight and simulator period you&#x27;ve logged.</p>
       <ul><li>Filter by aircraft, mission type and ammo</li><li>Totals update with the filters</li><li>Print or share your logbook</li></ul>
     </div>
+    <div id="tab-fighter-management" class="panel" hidden>
+      <h2>Fighter Management</h2>
+      <p>Duty day, rest and flight-hour limits, tracked as you go.</p>
+      <ul><li>Live duty-day clock with release-by time and logged extensions (who approved them)</li><li>Rest countdown and duty-day shift from your recent start times</li><li>Flight hours today and rolling 14- and 30-day totals against the limits</li><li>Default limits come from the Army Aviation Branch SOP and AR 95-1; your unit can change each one</li><li>Your duty log stays on your device</li></ul>
+    </div>
+    <div id="tab-profile-and-settings" class="panel" hidden>
+      <h2>Profile and Settings</h2>
+      <p>You, your account and your org.</p>
+      <ul><li>Rank, name, aircraft and DA 7120 requirements</li><li>Sign in and sync across your devices</li><li>Join your org with its QR code or invite</li></ul>
+    </div>
+    <div id="tab-help" class="panel" hidden>
+      <h2>Help</h2>
+      <p>How each screen works.</p>
+      <ul><li>Getting started checklist</li><li>Answers to common questions</li></ul>
+    </div>
   </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co</a> · Not official U.S. Army products.</span>
-    <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a></span>
+    <span>BoardsSuite by <a href="https://boysandco.org">Boys and Co. LLC</a> · Not official U.S. Army products.</span>
+    <span><a href="/support">Support</a> · <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></span>
   </div>
 </footer>
 </div>
