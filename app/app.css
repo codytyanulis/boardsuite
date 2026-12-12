@@ -209,3 +209,8 @@ th.num { text-align:right; }
   #print-root .flier { position:relative; width:7.5in; height:9.9in; max-width:none; aspect-ratio:auto; margin:0 auto; border-radius:0; overflow:hidden; page-break-inside:avoid; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   #print-root .flier .fl-wm { opacity:.09; }
 }
+
+/* 2.0.14 SB tabs */
+tr.clickable { cursor:pointer; } tr.clickable:hover td { background:var(--line2); }
+.card .card { margin:10px 0; }
+.lvl-done { color:var(--green); }

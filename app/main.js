@@ -44,7 +44,14 @@ function stamp() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 function codeOf(fp) { return fp.toUpperCase().match(/.{1,4}/g).join('-'); }
-function setMain(...kids) { const m = $('#main'); m.replaceChildren(...kids); }
+function setMain(...kids) {
+  // Keep the reader's place: a quiet refresh must not jump back to the top.
+  const m = $('#main');
+  const y = window.scrollY, my = m.scrollTop;
+  if (S.quiet && kids.length === 1 && kids[0] && kids[0].classList && kids[0].classList.contains('note') && /^Loading/.test(kids[0].textContent)) return;
+  m.replaceChildren(...kids);
+  if (S.quiet) { window.scrollTo(0, y); m.scrollTop = my; }
+}
 function note(text, cls = 'note') { return el('p', { class: cls }, text); }
 const personal = () => S.boards.find((b) => b.kind === 'personal');
 const orgs = () => S.boards.filter((b) => b.kind === 'org');
@@ -207,6 +214,8 @@ async function loadMe() {
 }
 
 async function start(session) {
+  // Same account already on screen (token refresh, tab switch): never redraw.
+  if (S.rendered && S.uid === session.user.id) return;
   clearInterval(S.poll);
   const run = S.run = (S.run || 0) + 1;   // only the newest start may draw the page
   S.rendered = false;
@@ -251,12 +260,21 @@ function renderApp() {
   const label = (t, img) => el('div', { class: 'navlabel' }, el('img', { src: img, alt: '' }), t);
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
     label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Upload'),
-    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Unit status'), tab('upload-sb', 'Upload'), isAdmin ? tab('push', 'Unit flights') : null, isAdmin ? tab('flier', 'Join flier') : null,
-    el('div', { class: 'navend' }, tab('browser', 'This browser')));
+    label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Planner'), tab('sb-prog', 'Progression'), tab('sb-nn', 'No-Notice'),
+    S.sbCurOff ? null : tab('sb-cur', 'Currency'), tab('sb-slips', 'Gradeslips'), tab('sb-roster', 'Roster'), tab('sb-quals', 'Qualifications'),
+    tab('upload-sb', 'Uploads'), tab('sb-wu', 'Write-ups'), tab('sb-aar', 'After Action Reviews'),
+    isAdmin ? tab('push', 'Unit flights') : null, isAdmin ? tab('flier', 'Join flier') : null, tab('browser', 'Profile and Settings'), tab('sb-help', 'Help'),
+    el('div', { class: 'navend' }));
   $('#nav').replaceChildren(nav);
-  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser }[S.tab] || viewLog;
-  setMain(note('Loading…'));
-  view().catch((e) => setMain(note('Error: ' + (e.message || e), 'warn')));
+  const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser,
+    'sb-prog': viewSBProg, 'sb-nn': viewSBNN, 'sb-cur': viewSBCur, 'sb-slips': viewSBSlips, 'sb-roster': viewSBRoster,
+    'sb-quals': viewSBQuals, 'sb-wu': viewSBWriteUps, 'sb-aar': viewSBAARs, 'sb-help': viewSBHelp }[S.tab] || viewLog;
+  // Switching tabs shows "Loading…"; redrawing the same tab (a refresh) swaps the content in place.
+  const same = S.shownTab === S.tab;
+  S.shownTab = S.tab;
+  S.quiet = same;
+  if (!same) setMain(note('Loading…'));
+  view().catch((e) => { if (!same) setMain(note('Error: ' + (e.message || e), 'warn')); }).finally(() => { S.quiet = false; });
 }
 
 function needPersonal() {
@@ -473,7 +491,7 @@ async function viewUnit() {
   if (!p) return;
   const snap = await sideJSON(p.id, 'WebDash-SB.json');
   if (!snap) {
-    setMain(el('section', { class: 'card' }, el('h2', {}, 'Unit status'),
+    setMain(el('section', { class: 'card' }, el('h2', {}, 'Planner'),
       note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy of your roster status.')));
     return;
   }
@@ -538,7 +556,8 @@ async function viewUnit() {
     const over = isOver(x) || notCur(x);
     const tags = x.tags.map((t) => el('span', { class: 'pl-tag ' + (/OVERDUE/.test(t) ? 'red' : /CLOSEOUT/.test(t) ? 'purple' : 'blue') }, t.toUpperCase()));
     const rank = { overdue: 0, due: 1, upcoming: 2, done: 3 };
-    const chips = el('div', { class: 'pl-chips' }, [...x.items].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())));
+    const chipList = x.all ? x.all.filter((i) => ['overdue', 'due', 'upcoming', 'done'].includes(i.lvl)) : x.items;
+    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())));
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
       el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))));
@@ -875,14 +894,194 @@ async function viewBrowser() {
     await C.forgetIdentity(S.UID);
     await sb.auth.signOut();
   } }, 'Remove this browser and sign out');
-  setMain(el('section', { class: 'card narrow' }, el('h2', {}, 'This browser'),
+  setMain(el('section', { class: 'card narrow' }, el('h2', {}, 'Profile and Settings'),
     el('p', {}, 'Code: ', el('b', { class: 'mono' }, codeOf(S.id.fp))),
     el('ul', {}, S.boards.map((b) => el('li', {}, (b.kind === 'personal' ? 'Personal' : b.name) + ' – ' + (S.keys[b.id] ? 'approved' : 'waiting for approval')))),
     note('Signed in as ' + S.email + '. The key stays in this browser only. Use Remove on a shared or government computer when you\'re done.'),
     remove));
 }
 
+
+// ---- StandsBoard tabs (2.0.14): read-only copies of each app tab from WebDash-SB.json ----
+
+async function sbSnap(title) {
+  const p = needPersonal();
+  if (!p) return null;
+  const snap = await sideJSON(p.id, 'WebDash-SB.json');
+  if (!snap) {
+    setMain(el('section', { class: 'card' }, el('h2', {}, title),
+      note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy.')));
+    return null;
+  }
+  if (snap.currencyOn === false && !S.sbCurOff) { S.sbCurOff = true; }
+  return snap;
+}
+function sbCard(title, snap, ...kids) {
+  setMain(el('section', { class: 'card' }, el('h2', {}, title),
+    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), ...kids));
+}
+function sbOld(title, snap, key) {
+  if (snap.people && snap.people.length && snap.people[0][key] === undefined) {
+    sbCard(title, snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
+    return true;
+  }
+  return false;
+}
+const sbName = (x) => [x.rank, x.name].filter(Boolean).join(' ');
+const dd = (d) => (d ? fmtDate(d) : '');
+function sbTable(heads, rows) {
+  return el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, heads.map((t) => el('th', {}, t)))),
+    el('tbody', {}, rows)));
+}
+function sbSearch(onInput) {
+  const i = el('input', { type: 'search', placeholder: 'Name' });
+  i.oninput = onInput;
+  return i;
+}
+const LVL_TEXT = { overdue: 'Overdue', due: 'Due', upcoming: 'Upcoming', done: 'Done', unknown: '' };
+
+async function viewSBProg() {
+  const snap = await sbSnap('Progression');
+  if (!snap || sbOld('Progression', snap, 'prog')) return;
+  const list = (snap.people || []).filter((x) => x.prog && (x.prog.on || x.prog.rl3By));
+  sbCard('Progression', snap, list.length ? sbTable(['Name', 'RL', 'Aircraft', 'Phase start', 'RL3', 'RL2', 'RL1', 'Sign-in', 'RL3 by', 'Restarts'],
+    list.sort((a, b) => b.prog.rl - a.prog.rl || a.name.localeCompare(b.name)).map((x) => el('tr', {},
+      el('td', {}, sbName(x)), el('td', {}, 'RL' + x.prog.rl), el('td', {}, x.ac), el('td', {}, dd(x.prog.phaseStart)),
+      el('td', {}, dd(x.prog.rl3)), el('td', {}, dd(x.prog.rl2)), el('td', {}, dd(x.prog.rl1)), el('td', {}, dd(x.prog.signIn)),
+      el('td', { class: x.prog.rl3By && x.prog.rl3By < new Date().toISOString().slice(0, 10) ? 'lvl-overdue' : '' }, dd(x.prog.rl3By)),
+      el('td', { class: 'num' }, x.prog.restarts ? String(x.prog.restarts) : '')))) : note('No one in progression.'));
+}
+
+async function viewSBNN() {
+  const snap = await sbSnap('No-Notice Evaluations');
+  if (!snap || sbOld('No-Notice Evaluations', snap, 'nn')) return;
+  const people = snap.people || [];
+  const yearAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const done = people.filter((x) => x.nn && x.nn.last && x.nn.last >= yearAgo).length;
+  const pct = people.length ? Math.round((done / people.length) * 100) : 0;
+  const recent = people.flatMap((x) => (x.evals || []).filter((e) => e.ns).map((e) => ({ x, e }))).sort((a, b) => b.e.d.localeCompare(a.e.d));
+  sbCard('No-Notice Evaluations', snap,
+    el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', {}, pct + '%'), el('span', {}, `${done} of ${people.length} in the last 12 months`))),
+    el('h3', {}, 'Windows'),
+    sbTable(['Name', 'Window', 'Last no-notice', 'Status'], people.filter((x) => x.nn).sort((a, b) => (a.nn.start || 'z').localeCompare(b.nn.start || 'z')).map((x) => el('tr', { class: x.nn.missed ? 'bad' : '' },
+      el('td', {}, sbName(x)), el('td', {}, x.nn.start ? `${fmtDate(x.nn.start)} – ${fmtDate(x.nn.end)}` : ''), el('td', {}, dd(x.nn.last)),
+      el('td', { class: x.nn.missed ? 'lvl-overdue' : '' }, x.nn.missed ? 'Window missed' : x.nn.last && x.nn.last >= yearAgo ? 'Done' : '')))),
+    el('h3', {}, 'Recent no-notice evaluations'),
+    recent.length ? sbTable(['Date', 'Name', 'Evaluation', 'Result', 'Evaluator'], recent.slice(0, 100).map(({ x, e }) => el('tr', {},
+      el('td', {}, dd(e.d)), el('td', {}, sbName(x)), el('td', {}, e.t), el('td', {}, e.res), el('td', {}, e.by)))) : note('None logged.'));
+}
+
+async function viewSBCur() {
+  const snap = await sbSnap('Currency');
+  if (!snap || sbOld('Currency', snap, 'cur')) return;
+  const rows = (snap.people || []).flatMap((x) => (x.cur || []).map((c) => ({ x, c })));
+  const left = (d) => (d ? Math.round((new Date(d + 'T12:00:00') - Date.now()) / 86400000) : null);
+  sbCard('Currency', snap, rows.length ? sbTable(['Name', 'Currency', 'Last', 'Expires', 'Days left'],
+    rows.sort((a, b) => (a.c.due || '').localeCompare(b.c.due || '')).map(({ x, c }) => {
+      const n = left(c.due);
+      const cls = n === null || n < 0 ? 'lvl-overdue' : n <= 15 ? 'lvl-due' : '';
+      return el('tr', { class: cls === 'lvl-overdue' ? 'bad' : '' }, el('td', {}, sbName(x)), el('td', {}, c.t), el('td', {}, dd(c.last)), el('td', {}, dd(c.due)),
+        el('td', { class: 'num ' + cls }, n === null ? 'None' : n < 0 ? `Lapsed ${-n} d` : String(n)));
+    })) : note('No currency tracked yet – only crew with FlightBoard-synced flights show here.'));
+}
+
+async function viewSBSlips() {
+  const snap = await sbSnap('Gradeslips');
+  if (!snap || sbOld('Gradeslips', snap, 'evals')) return;
+  const rows = (snap.people || []).flatMap((x) => (x.evals || []).map((e) => ({ x, e }))).sort((a, b) => b.e.d.localeCompare(a.e.d));
+  const out = el('div');
+  const search = sbSearch(draw);
+  function draw() {
+    const q = search.value.toLowerCase();
+    const list = rows.filter(({ x }) => !q || sbName(x).toLowerCase().includes(q));
+    out.replaceChildren(sbTable(['Date', 'Name', 'Evaluation', 'Result', 'Where', 'Evaluator'], list.slice(0, 500).map(({ x, e }) => el('tr', { class: /fail|unsat/i.test(e.res) ? 'bad' : '' },
+      el('td', {}, dd(e.d)), el('td', {}, sbName(x)), el('td', {}, e.t + (e.ns ? ' (no-notice)' : '')), el('td', {}, e.res), el('td', {}, e.sim ? 'Sim' : 'Aircraft'), el('td', {}, e.by)))));
+  }
+  draw();
+  sbCard('Gradeslips', snap, note('List only – grades, comments and forms stay in the app.'), el('div', { class: 'row' }, search), out);
+}
+
+async function viewSBRoster() {
+  const snap = await sbSnap('Roster');
+  if (!snap || sbOld('Roster', snap, 'all')) return;
+  const people = [...(snap.people || [])].sort((a, b) => a.name.localeCompare(b.name));
+  const MON = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const out = el('div');
+  const open = new Set();
+  const search = sbSearch(draw);
+  function detail(x) {
+    return el('tr', {}, el('td', { colspan: '8' }, sbTable(['Requirement', 'Group', 'Status', 'Last', 'Due'], (x.all || []).map((i) => el('tr', {},
+      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + i.lvl }, LVL_TEXT[i.lvl] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due)))))));
+  }
+  function draw() {
+    const q = search.value.toLowerCase();
+    const rows = [];
+    for (const x of people.filter((p) => !q || sbName(p).toLowerCase().includes(q))) {
+      rows.push(el('tr', { class: 'clickable', onclick: () => { if (open.has(x.name)) open.delete(x.name); else open.add(x.name); draw(); } },
+        el('td', {}, (open.has(x.name) ? '▾ ' : '▸ ') + sbName(x)), el('td', {}, x.company), el('td', {}, x.ac), el('td', {}, 'RL' + x.rl),
+        el('td', {}, x.duties.join(' ')), el('td', {}, x.bm ? MON[x.bm] : ''), el('td', {}, dd(x.lastFlight)), el('td', {}, x.dnif ? 'DNIF' : '')));
+      if (open.has(x.name)) rows.push(detail(x));
+    }
+    out.replaceChildren(sbTable(['Name', 'Company', 'Aircraft', 'RL', 'Duties', 'Birth month', 'Last flight', ''], rows));
+  }
+  draw();
+  sbCard('Roster', snap, note(`${people.length} crewmembers · tap a name for every requirement`), el('div', { class: 'row' }, search), out);
+}
+
+async function viewSBQuals() {
+  const snap = await sbSnap('Qualifications');
+  if (!snap || sbOld('Qualifications', snap, 'flags')) return;
+  const people = [...(snap.people || [])].sort((a, b) => a.name.localeCompare(b.name));
+  const cols = ['NVG', 'Hoist', 'Gunner', 'Overwater', 'CBRN', 'RC', 'ROCV'];
+  sbCard('Qualifications', snap, sbTable(['Name', 'Aircraft', 'Duties', ...cols], people.map((x) => el('tr', {},
+    el('td', {}, sbName(x)), el('td', {}, x.ac), el('td', {}, x.duties.join(' ')),
+    ...cols.map((c) => el('td', { class: 'num' }, (x.flags || []).includes(c) ? '✓' : ''))))));
+}
+
+async function viewSBWriteUps() {
+  const snap = await sbSnap('Write-ups');
+  if (!snap) return;
+  if (!snap.writeUps) return sbCard('Write-ups', snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
+  const open = snap.writeUps.filter((w) => !w.done);
+  const done = snap.writeUps.filter((w) => w.done);
+  const days = (d) => Math.max(0, Math.round((Date.now() - new Date(d + 'T12:00:00')) / 86400000));
+  sbCard('Write-ups', snap,
+    el('h3', {}, `Open (${open.length})`),
+    open.length ? sbTable(['Name', 'Event', 'Date', 'Days open'], open.map((w) => el('tr', { class: days(w.d) > 30 ? 'bad' : '' },
+      el('td', {}, w.person), el('td', {}, w.event), el('td', {}, dd(w.d)), el('td', { class: 'num' }, String(days(w.d)))))) : note('None open.'),
+    el('h3', {}, `Done (${done.length})`),
+    done.length ? sbTable(['Name', 'Event', 'Date', 'Done'], done.slice(0, 100).map((w) => el('tr', {},
+      el('td', {}, w.person), el('td', {}, w.event), el('td', {}, dd(w.d)), el('td', {}, dd(w.done))))) : '');
+}
+
+async function viewSBAARs() {
+  const snap = await sbSnap('After Action Reviews');
+  if (!snap) return;
+  if (!snap.aars) return sbCard('After Action Reviews', snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
+  sbCard('After Action Reviews', snap, snap.aars.length ? el('div', {}, snap.aars.map((a) => el('div', { class: 'card' },
+    el('b', {}, `${fmtDate(a.d)} · ${a.ac} ${a.tail}`), el('div', { class: 'note' }, `By ${a.author}${a.crew.length ? ' · Crew: ' + a.crew.join(', ') : ''}`),
+    a.summary ? el('p', {}, a.summary) : ''))) : note('No AARs synced from FlightBoard yet.'));
+}
+
+async function viewSBHelp() {
+  setMain(el('section', { class: 'card' }, el('h2', {}, 'Help'),
+    el('p', {}, 'This dashboard is a read-only copy of StandsBoard and FlightBoard. Make changes in the apps; they show up here the next time the app is opened while signed in.'),
+    el('ul', {},
+      el('li', {}, 'Tabs say "Update … and open it once" until your phone has a version that sends that tab.'),
+      el('li', {}, 'Uploads: drop CAFRS files here; they are scrubbed and encrypted in this browser, then open in the app.'),
+      el('li', {}, 'Profile and Settings: approve or remove this browser.')),
+    el('p', {}, el('a', { href: '/support', target: '_blank' }, 'Support and FAQ'), ' · ', el('a', { href: '/privacy', target: '_blank' }, 'Privacy'), ' · ', el('a', { href: '/terms', target: '_blank' }, 'Terms'))));
+}
+
 // ---------- boot ----------
+
+// Background update: every 60 s, refresh read-only tabs in place (no "Loading…", same scroll).
+// Tabs with filters, uploads or forms are left alone so nothing you're doing gets reset.
+const AUTO_TABS = new Set(['status', 'hours', 'recency', 'quals', 'unit', 'sb-prog', 'sb-nn', 'sb-cur', 'sb-quals', 'sb-wu', 'sb-aar']);
+setInterval(() => {
+  if (!S.rendered || !S.uid || document.hidden || !AUTO_TABS.has(S.tab) || S.shownTab !== S.tab) return;
+  renderApp();
+}, 60000);
 
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.run = (S.run || 0) + 1; S.uid = ''; S.starting = ''; $('#nav').replaceChildren(); showSignIn(); return; }
