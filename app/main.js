@@ -562,7 +562,8 @@ async function viewUnit() {
     const extra = [];
     if (x.rr) extra.push(el('span', { class: 'pl-chip ' + (x.rr.done ? 'done' : 'teal'), title: `Records review · ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)}` }, (x.rr.done ? '✓ ' : '☐ ') + 'RECORDS REVIEW'));
     if (x.cl != null) extra.push(el('span', { class: 'pl-chip ' + (x.cl ? 'done' : 'purple'), title: 'Closeout checklist' }, (x.cl ? '✓ ' : '☐ ') + 'CLOSEOUT CHECKLIST'));
-    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[a.lvl] ?? 2) - (rank[b.lvl] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + (i.lvl || 'upcoming'), title: i.t + (i.due ? ' · ' + fmtDate(i.due) : '') }, (i.lvl === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())), ...extra);
+    const lv = (i) => shownLvl(i) || 'upcoming';
+    const chips = el('div', { class: 'pl-chips' }, [...chipList].sort((a, b) => (rank[lv(a)] ?? 2) - (rank[lv(b)] ?? 2)).map((i) => el('span', { class: 'pl-chip ' + lv(i), title: i.t + (i.last ? ' · done ' + fmtDate(i.last) : '') + (i.due ? ' · due ' + fmtDate(i.due) : '') }, (lv(i) === 'done' ? '✓ ' : '') + short(i.t).toUpperCase())), ...extra);
     const meta = el('div', { class: 'pl-meta' }, [x.ac, 'RL' + x.rl, x.duties.join(' '), x.bm ? 'BM ' + MONTHS[x.bm].toUpperCase() : '', x.dnif ? 'DNIF' : ''].filter(Boolean).join(' · '),
       x.overDays > 0 && x.overMissing.length ? el('div', { class: 'pl-missing' }, 'MISSING: ' + x.overMissing.join(', ').toUpperCase()) : '',
       el('div', {}, x.items.map((i) => el('div', { class: 'pl-item ' + (i.lvl || 'upcoming') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))),
@@ -946,6 +947,8 @@ function sbSearch(onInput) {
   return i;
 }
 const LVL_TEXT = { overdue: 'Overdue', due: 'Due', upcoming: 'Upcoming', done: 'Done', unknown: '' };
+// Completed = done this window, or done before and not due again yet (upcoming with a last date).
+function shownLvl(i) { return i.lvl === 'done' || (i.lvl === 'upcoming' && i.last) ? 'done' : i.lvl; }
 
 async function viewSBProg() {
   const snap = await sbSnap('Progression');
@@ -1019,7 +1022,7 @@ async function viewSBRoster() {
   const search = sbSearch(draw);
   function detail(x) {
     const rows = (x.all || []).map((i) => el('tr', {},
-      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + i.lvl }, LVL_TEXT[i.lvl] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due))));
+      el('td', {}, i.t), el('td', {}, i.g), el('td', { class: 'lvl-' + shownLvl(i) }, LVL_TEXT[shownLvl(i)] || i.lvl), el('td', {}, dd(i.last)), el('td', {}, dd(i.due))));
     if (x.rr) rows.push(el('tr', {}, el('td', {}, `Records review (window ${fmtDate(x.rr.start)} – ${fmtDate(x.rr.end)})`), el('td', {}, 'No-notice'),
       el('td', { class: x.rr.done ? 'lvl-done' : 'lvl-due' }, x.rr.done ? 'Done' : 'Open'), el('td', {}, ''), el('td', {}, dd(x.rr.end))));
     if (x.cl != null) rows.push(el('tr', {}, el('td', {}, 'Closeout checklist'), el('td', {}, 'Closeout'),
