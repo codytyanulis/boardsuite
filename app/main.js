@@ -44,7 +44,14 @@ function stamp() {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 function codeOf(fp) { return fp.toUpperCase().match(/.{1,4}/g).join('-'); }
-function setMain(...kids) { const m = $('#main'); m.replaceChildren(...kids); }
+function setMain(...kids) {
+  // Keep the reader's place: a quiet refresh must not jump back to the top.
+  const m = $('#main');
+  const y = window.scrollY, my = m.scrollTop;
+  if (S.quiet && kids.length === 1 && kids[0] && kids[0].classList && kids[0].classList.contains('note') && /^Loading/.test(kids[0].textContent)) return;
+  m.replaceChildren(...kids);
+  if (S.quiet) { window.scrollTo(0, y); m.scrollTop = my; }
+}
 function note(text, cls = 'note') { return el('p', { class: cls }, text); }
 const personal = () => S.boards.find((b) => b.kind === 'personal');
 const orgs = () => S.boards.filter((b) => b.kind === 'org');
@@ -207,6 +214,8 @@ async function loadMe() {
 }
 
 async function start(session) {
+  // Same account already on screen (token refresh, tab switch): never redraw.
+  if (S.rendered && S.uid === session.user.id) return;
   clearInterval(S.poll);
   const run = S.run = (S.run || 0) + 1;   // only the newest start may draw the page
   S.rendered = false;
@@ -255,8 +264,12 @@ function renderApp() {
     el('div', { class: 'navend' }, tab('browser', 'This browser')));
   $('#nav').replaceChildren(nav);
   const view = { 'upload-sb': () => viewUpload('SB'), upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser }[S.tab] || viewLog;
-  setMain(note('Loading…'));
-  view().catch((e) => setMain(note('Error: ' + (e.message || e), 'warn')));
+  // Switching tabs shows "Loading…"; redrawing the same tab (a refresh) swaps the content in place.
+  const same = S.shownTab === S.tab;
+  S.shownTab = S.tab;
+  S.quiet = same;
+  if (!same) setMain(note('Loading…'));
+  view().catch((e) => { if (!same) setMain(note('Error: ' + (e.message || e), 'warn')); }).finally(() => { S.quiet = false; });
 }
 
 function needPersonal() {
@@ -883,6 +896,14 @@ async function viewBrowser() {
 }
 
 // ---------- boot ----------
+
+// Background update: every 60 s, refresh read-only tabs in place (no "Loading…", same scroll).
+// Tabs with filters, uploads or forms are left alone so nothing you're doing gets reset.
+const AUTO_TABS = new Set(['status', 'hours', 'recency', 'quals', 'unit']);
+setInterval(() => {
+  if (!S.rendered || !S.uid || document.hidden || !AUTO_TABS.has(S.tab) || S.shownTab !== S.tab) return;
+  renderApp();
+}, 60000);
 
 sb.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.run = (S.run || 0) + 1; S.uid = ''; S.starting = ''; $('#nav').replaceChildren(); showSignIn(); return; }
