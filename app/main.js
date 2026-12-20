@@ -11,7 +11,7 @@ const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';
 // Google OAuth *Web* client ID (Google Cloud > APIs & Services > Credentials). When set, the sign-in page
 // shows Google's own rendered "Sign in with Google" button (Google Identity Services). When empty, or if
 // Google's script can't load, the page falls back to the branded button below (Supabase OAuth redirect).
-const GOOGLE_CLIENT_ID = '';
+const GOOGLE_CLIENT_ID = '621286286957-p0ad0s0bm1tv205p80j23e0qd7om84gf.apps.googleusercontent.com';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' },
 });
