@@ -8,6 +8,10 @@ import { slidePPTX } from './slide289.js?v=19';
 
 const SUPABASE_URL = 'https://ietmngulhidenyzhjuqj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';
+// Google OAuth *Web* client ID (Google Cloud > APIs & Services > Credentials). When set, the sign-in page
+// shows Google's own rendered "Sign in with Google" button (Google Identity Services). When empty, or if
+// Google's script can't load, the page falls back to the branded button below (Supabase OAuth redirect).
+const GOOGLE_CLIENT_ID = '';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, detectSessionInUrl: true, flowType: 'pkce' },
 });
@@ -140,6 +144,8 @@ function showSignIn(msg = '') {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) status.textContent = error.message;
   } }, el('img', { src: 'google-g.svg', alt: '', width: '20', height: '20' }), el('span', {}, 'Sign in with Google'));
+  const googleSlot = el('div', { class: 'gsi-slot' }, google);
+  renderGoogleButton(googleSlot, status);
   const apple = el('button', { class: 'secondary', onclick: async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: location.origin + location.pathname } });
     if (error) status.textContent = error.message;
@@ -147,8 +153,37 @@ function showSignIn(msg = '') {
   setMain(el('section', { class: 'card narrow' },
     el('h2', {}, 'Sign in'),
     note('Use the same account as FlightBoard or StandsBoard. New accounts are made in the app.'),
-    emailForm, codeForm, el('div', { class: 'or' }, 'or'), apple, google, status,
+    emailForm, codeForm, el('div', { class: 'or' }, 'or'), apple, googleSlot, status,
     el('p', { class: 'warn' }, 'Government computers may block this site. Check with your S6/security office before using CAFRS reports on a commercial service, even encrypted.')));
+}
+
+// Google Identity Services: Google's own button. Signs in with the Google ID token (nonce-checked by Supabase).
+let gsiLoad = null;
+function loadGsi() {
+  if (!gsiLoad) gsiLoad = new Promise((ok, fail) => {
+    const sc = el('script', { src: 'https://accounts.google.com/gsi/client', async: true });
+    sc.onload = ok; sc.onerror = () => { gsiLoad = null; fail(new Error('gsi')); };
+    document.head.append(sc);
+  });
+  return gsiLoad;
+}
+async function renderGoogleButton(slot, status) {
+  if (!GOOGLE_CLIENT_ID) return;
+  try { await loadGsi(); } catch { return; } // keep the fallback button
+  if (!slot.isConnected || !window.google?.accounts?.id) return;
+  const raw = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw))), (b) => b.toString(16).padStart(2, '0')).join('');
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID, nonce: hash, ux_mode: 'popup', use_fedcm_for_button: true, itp_support: true,
+    callback: async (resp) => {
+      status.textContent = 'Signing in…';
+      const { error } = await sb.auth.signInWithIdToken({ provider: 'google', token: resp.credential, nonce: raw });
+      if (error) status.textContent = error.message;
+    },
+  });
+  const box = el('div', { class: 'gsi-box' });
+  slot.replaceChildren(box);
+  google.accounts.id.renderButton(box, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', width: Math.min(400, Math.max(200, slot.clientWidth || 320)) });
 }
 
 // ---------- keys ----------

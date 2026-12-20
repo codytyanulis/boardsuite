@@ -74,6 +74,8 @@ button.gsi { display:flex; align-items:center; justify-content:center; gap:10px;
 button.gsi:hover { background:#1f1f20; border-color:#8e918f; }
 button.gsi:active { background:#2a2a2b; }
 button.gsi img { width:20px; height:20px; flex:none; }
+.gsi-slot { margin:4px 0; }
+.gsi-box { display:flex; justify-content:center; min-height:44px; }
 button.danger { background:var(--bad); color:#fff; }
 button.link { background:none; color:var(--gold); padding:0; font-weight:500; min-height:0; }
 .code { font:600 30px ui-monospace, Menlo, monospace; letter-spacing:2px; text-align:center; padding:16px; margin:14px 0; background:var(--raise); border:1px solid var(--line2); border-radius:12px; color:var(--gold); }
