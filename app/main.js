@@ -135,10 +135,11 @@ function showSignIn(msg = '') {
     codeForm.classList.remove('hidden');
     codeIn.focus();
   } }, emailIn, el('button', { type: 'submit' }, 'Email me a code'));
-  const google = el('button', { class: 'secondary', onclick: async () => {
+  // Google's branded "Sign in with Google" button (dark theme, per Google's branding guidelines).
+  const google = el('button', { type: 'button', class: 'gsi', 'aria-label': 'Sign in with Google', onclick: async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
     if (error) status.textContent = error.message;
-  } }, 'Sign in with Google');
+  } }, el('img', { src: 'google-g.svg', alt: '', width: '20', height: '20' }), el('span', {}, 'Sign in with Google'));
   const apple = el('button', { class: 'secondary', onclick: async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: location.origin + location.pathname } });
     if (error) status.textContent = error.message;

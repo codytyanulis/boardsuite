@@ -69,6 +69,11 @@ button:hover { background:var(--gold-hi); }
 button:disabled { opacity:.45; cursor:default; }
 button.secondary { background:var(--raise); color:var(--ink); border:1px solid var(--line2); width:100%; margin:4px 0; }
 button.secondary:hover { border-color:var(--gold); }
+/* Google branded sign-in button, dark theme (developers.google.com/identity/branding-guidelines) */
+button.gsi { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; margin:4px 0; min-height:40px; padding:0 12px; background:#131314; color:#e3e3e3; border:1px solid #8e918f; border-radius:20px; font-family:Roboto, 'Helvetica Neue', Arial, sans-serif; font-size:14px; font-weight:500; letter-spacing:.25px; }
+button.gsi:hover { background:#1f1f20; border-color:#8e918f; }
+button.gsi:active { background:#2a2a2b; }
+button.gsi img { width:20px; height:20px; flex:none; }
 button.danger { background:var(--bad); color:#fff; }
 button.link { background:none; color:var(--gold); padding:0; font-weight:500; min-height:0; }
 .code { font:600 30px ui-monospace, Menlo, monospace; letter-spacing:2px; text-align:center; padding:16px; margin:14px 0; background:var(--raise); border:1px solid var(--line2); border-radius:12px; color:var(--gold); }
