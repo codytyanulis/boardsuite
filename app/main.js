@@ -298,14 +298,14 @@ function renderApp() {
   const nav = el('nav', { class: 'tabs', 'aria-label': 'Sections' },
     label('FlightBoard', '/img/flightboard-64.png'), tab('log', 'My log'), tab('status', 'Status'), tab('hours', 'Hours'), tab('recency', 'Recency'), tab('quals', 'Qualifications'), tab('upload', 'Uploads'),
     label('StandsBoard', '/img/standsboard-64.png'), tab('unit', 'Planner'), tab('sb-prog', 'Progression'), tab('sb-nn', 'No-Notice'),
-    S.sbCurOff ? null : tab('sb-cur', 'Currency'), tab('sb-slips', 'Gradeslips'), tab('sb-roster', 'Roster'), tab('sb-quals', 'Qualifications'),
+    S.sbCurOff ? null : tab('sb-cur', 'Currency'), tab('sb-slips', 'Gradeslips'), tab('sb-roster', 'Roster'), tab('sb-quals', 'Qualifications'), tab('sb-ready', 'Readiness'),
     tab('upload-sb', 'Documents'), tab('sb-wu', 'Write-ups'), tab('sb-aar', 'After Action Reviews'),
     isAdmin ? tab('push', 'Unit flights') : null, isAdmin ? tab('flier', 'Join flier') : null, tab('browser', 'Profile and Settings'), tab('sb-help', 'Help'),
     el('div', { class: 'navend' }));
   $('#nav').replaceChildren(nav);
   const view = { 'upload-sb': viewSBDocs, upload: () => viewUpload('FB'), log: viewLog, status: viewStatus, hours: viewHours, recency: viewRecency, quals: viewQuals, unit: viewUnit, push: viewPush, flier: viewFlier, browser: viewBrowser,
     'sb-prog': viewSBProg, 'sb-nn': viewSBNN, 'sb-cur': viewSBCur, 'sb-slips': viewSBSlips, 'sb-roster': viewSBRoster,
-    'sb-quals': viewSBQuals, 'sb-wu': viewSBWriteUps, 'sb-aar': viewSBAARs, 'sb-help': viewSBHelp }[S.tab] || viewLog;
+    'sb-quals': viewSBQuals, 'sb-ready': viewSBReady, 'sb-wu': viewSBWriteUps, 'sb-aar': viewSBAARs, 'sb-help': viewSBHelp }[S.tab] || viewLog;
   // Switching tabs shows "Loading…"; redrawing the same tab (a refresh) swaps the content in place.
   const same = S.shownTab === S.tab;
   S.shownTab = S.tab;
@@ -1117,9 +1117,70 @@ async function viewSBQuals() {
   if (!snap || sbOld('Qualifications', snap, 'flags')) return;
   const people = [...(snap.people || [])].sort((a, b) => a.name.localeCompare(b.name));
   const cols = ['NVG', 'Hoist', 'Gunner', 'Overwater', 'CBRN', 'RC', 'ROCV'];
-  sbCard('Qualifications', snap, sbTable(['Name', 'Aircraft', 'Duties', ...cols], people.map((x) => el('tr', {},
+  // Dec 22 (SB 2.1.0): CAFRS quals per airframe – date held, grey when out of date, blank where the airframe doesn't track it.
+  const withQ = people.filter((x) => x.quals && x.quals.length);
+  let cafrs = '';
+  if (withQ.length) {
+    const keys = [];
+    const lab = {};
+    for (const x of withQ) for (const q of x.quals) if (q.held && !lab[q.k]) { lab[q.k] = q.t; keys.push(q.k); }
+    const afs = [...new Set(withQ.map((x) => x.ac).filter(Boolean))].sort();
+    const sel = el('select', {}, el('option', { value: '' }, 'All aircraft'), afs.map((a) => el('option', { value: a }, a)));
+    const box = el('div');
+    const cell = (x, k) => {
+      const q = x.quals.find((i) => i.k === k);
+      if (!q) return el('td', {}, '');
+      if (!q.held) return el('td', { class: 'lvl-overdue' }, 'No');
+      return el('td', { class: q.expired ? 'q-grey' : 'lvl-done', title: q.thru ? 'Valid thru ' + fmtDate(q.thru) : '' }, q.d ? fmtDate(q.d) : '✓');
+    };
+    const draw = () => {
+      const list = withQ.filter((x) => !sel.value || x.ac === sel.value);
+      const ks = keys.filter((k) => list.some((x) => x.quals.some((q) => q.k === k)));
+      box.replaceChildren(sbTable(['Name', 'Aircraft', ...ks.map((k) => lab[k])], list.map((x) => el('tr', {},
+        el('td', {}, sbName(x)), el('td', {}, x.ac), ...ks.map((k) => cell(x, k))))));
+    };
+    sel.onchange = draw;
+    draw();
+    cafrs = el('div', {}, el('h3', {}, 'CAFRS qualifications by airframe'),
+      note('Date = qualified. Grey = out of date (PFE or refresher due). No = tracked for that airframe but not held. Blank = not tracked.'),
+      el('div', { class: 'row' }, sel), box);
+  }
+  sbCard('Qualifications', snap, cafrs, el('h3', {}, 'Crew qualifications'), sbTable(['Name', 'Aircraft', 'Duties', ...cols], people.map((x) => el('tr', {},
     el('td', {}, sbName(x)), el('td', {}, x.ac), el('td', {}, x.duties.join(' ')),
     ...cols.map((c) => el('td', { class: 'num' }, (x.flags || []).includes(c) ? '✓' : ''))))));
+}
+
+// Dec 22 (SB 2.1.0): company crew board – aircraft, two pilots, two crew chiefs; moved by the Commander / PL in the app.
+async function viewSBReady() {
+  const snap = await sbSnap('Readiness');
+  if (!snap) return;
+  if (!snap.readiness) return sbCard('Readiness', snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
+  if (!snap.readiness.length) return sbCard('Readiness', snap, note('No company crew boards yet. Join a company org in StandsBoard.'));
+  const STATE = { ready: ['Ready', 'lvl-done'], unqualified: ['Not all RL1 / no PC', 'q-tan'], partial: ['Partly manned', 'lvl-due'], unmanned: ['Unmanned', 'lvl-overdue'] };
+  const BAND = { high: 'lvl-done', mid: 'lvl-due', low: 'lvl-overdue' };
+  const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0) + '%';
+  const who = (s) => (s
+    ? el('div', { class: 'rd-seat' + (s.dnif ? ' dnif' : '') },
+      el('b', {}, [s.rank, s.name].filter(Boolean).join(' ')),
+      el('span', { class: s.rl > 1 ? 'lvl-due' : '' }, [s.duty, 'RL' + s.rl, s.dnif ? 'DNIF' : ''].filter(Boolean).join(' · ')),
+      el('span', {}, el('i', { class: BAND[s.band] }, s.total + ' hrs'), ' · ', el('i', { class: BAND[s.nvdBand] }, s.nvd + ' NVD')),
+      s.loss ? el('span', { class: 'lvl-due' }, 'Leaving ' + fmtDate(s.loss)) : '')
+    : el('div', { class: 'rd-seat empty' }, 'Open seat'));
+  const units = snap.readiness.map((u) => {
+    const tiles = el('div', { class: 'tiles' }, [['Pilots', u.pilots], ['PCs', u.pcs], ['RL1', `${u.rl1} · ${pct(u.rl1, u.people)}`],
+      ['GT VI', `${u.gt6} · ${pct(u.gt6, u.people)}`], ['GT IX', `${u.gt9} · ${pct(u.gt9, u.people)}`], ['Crews ready', `${u.ready} of ${u.crews}`]]
+      .map(([t, v]) => el('div', { class: 'tile' }, el('b', {}, String(v)), el('span', {}, t))));
+    const proj = note('PCs projected: ' + u.proj.map((p) => (p.days ? `${p.days} days ${p.pcs}` : `now ${p.pcs}`)).join(' · '));
+    const rows = u.tails.map((t) => el('tr', {},
+      el('td', {}, el('b', {}, t.tail || '—'), el('div', { class: (STATE[t.state] || ['', ''])[1] }, (STATE[t.state] || [t.state])[0])),
+      ...t.seats.map((s) => el('td', {}, who(s)))));
+    const free = u.free.length ? el('div', {}, el('h3', {}, `Not on an aircraft (${u.free.length})`), el('div', { class: 'rd-free' }, u.free.map(who))) : '';
+    return el('section', { class: 'card' }, el('h2', {}, u.unit), tiles, proj,
+      u.tails.length ? sbTable(['Aircraft', 'Pilot', 'Pilot', 'Crew chief', 'Crew chief'], rows) : note('No aircraft on the board yet.'), free);
+  });
+  setMain(el('div', {}, el('section', { class: 'card' }, el('h2', {}, 'Readiness'),
+    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)} · the Commander or PL moves crews in the app`),
+    note('Hours: green high, amber moderate, red low experience (PC 1000/500 total, 200/100 NVD; PI 500/250, 200/100; NRCM 500/250, 100/50).')), ...units));
 }
 
 async function viewSBWriteUps() {
@@ -1142,9 +1203,14 @@ async function viewSBAARs() {
   const snap = await sbSnap('After Action Reviews');
   if (!snap) return;
   if (!snap.aars) return sbCard('After Action Reviews', snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
-  sbCard('After Action Reviews', snap, snap.aars.length ? el('div', {}, snap.aars.map((a) => el('div', { class: 'card' },
+  const clean = (t) => String(t).replace(/^\s*-\s*\[.?\]\s*/, '').trim();
+  sbCard('After Action Reviews', snap, snap.aars.length ? el('div', {}, snap.aars.map((a) => el('div', { class: 'card aar' },
     el('b', {}, `${fmtDate(a.d)} · ${a.ac} ${a.tail}`), el('div', { class: 'note' }, `By ${a.author}${a.crew.length ? ' · Crew: ' + a.crew.join(', ') : ''}`),
-    a.summary ? el('p', {}, a.summary) : ''))) : note('No AARs synced from FlightBoard yet.'));
+    (a.tasks || []).length ? el('div', { class: 'aar-tags' }, a.tasks.map((t) => el('span', { class: 'pl-chip' }, t))) : '',
+    a.summary ? el('p', { class: 'aar-sum' }, a.summary) : '',
+    (a.sustains || []).length ? el('div', {}, el('h4', {}, 'Sustain'), el('ul', {}, a.sustains.map((s) => el('li', {}, clean(s))))) : '',
+    (a.improves || []).length ? el('div', {}, el('h4', {}, 'Improve'), el('ul', {}, a.improves.map((i) => el('li', {},
+      el('b', {}, clean(i.issue)), i.discussion ? ' – ' + i.discussion : '', i.recommendation ? el('div', { class: 'note' }, 'Recommendation: ' + i.recommendation) : '')))) : ''))) : note('No AARs synced from FlightBoard yet.'));
 }
 
 async function viewSBHelp() {
@@ -1161,7 +1227,7 @@ async function viewSBHelp() {
 
 // Background update: every 60 s, refresh read-only tabs in place (no "Loading…", same scroll).
 // Tabs with filters, uploads or forms are left alone so nothing you're doing gets reset.
-const AUTO_TABS = new Set(['status', 'hours', 'recency', 'quals', 'unit', 'sb-prog', 'sb-nn', 'sb-cur', 'sb-quals', 'sb-wu', 'sb-aar']);
+const AUTO_TABS = new Set(['status', 'hours', 'recency', 'quals', 'unit', 'sb-prog', 'sb-nn', 'sb-cur', 'sb-ready', 'sb-wu', 'sb-aar']);
 setInterval(() => {
   if (!S.rendered || !S.uid || document.hidden || !AUTO_TABS.has(S.tab) || S.shownTab !== S.tab) return;
   renderApp();
