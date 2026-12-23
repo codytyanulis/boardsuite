@@ -50,7 +50,7 @@ nav{display:flex;gap:26px}nav a{display:flex;align-items:center;min-height:44px;
 .lead p{font-size:19px;margin-top:16px;max-width:36em}
 .show{display:grid;gap:72px;align-items:center;margin-top:60px}
 #flightboard .show{grid-template-columns:320px minmax(0,1fr)}
-#standsboard .show{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+#standsboard .show{grid-template-columns:minmax(0,1fr) 320px}
 #standsboard .view{order:2}
 .tabs{display:grid}
 .tabs button{all:unset;box-sizing:border-box;cursor:pointer;padding:20px 22px;border-radius:14px;transition:background .25s}
@@ -87,7 +87,7 @@ footer .btn{background:var(--sky);color:var(--ink)}footer .btn:hover{background:
 .app,.web{padding-block:76px}.show{margin-top:40px}
 #flightboard .show,#standsboard .show{grid-template-columns:minmax(0,1fr);gap:28px}
 .show>div:not(.view){display:contents}.tabs{order:0;display:flex;flex-wrap:wrap;gap:8px}.tabs button{padding:11px 16px;border-radius:10px;box-shadow:inset 0 0 0 1px rgb(255 255 255/.35)}.tabs b{font-size:17px}.tabs span{display:none}.desc{display:block;order:1;min-height:3.1em}#flightboard .view,#standsboard .view{order:2}.also{order:3;padding:0;margin:0}
-#standsboard .view{width:min(270px,76%);margin-inline:auto}#standsboard .pad{border-radius:40px;padding:8px}#standsboard .pad img{border-radius:32px}
+#standsboard .view{width:min(270px,76%);margin-inline:auto}
 #flightboard .view{width:min(270px,76%);margin-inline:auto}
 .web .top,ol{grid-template-columns:minmax(0,1fr)}ol{margin-top:40px;gap:28px}
 .lead{grid-template-columns:minmax(0,1fr)}}
@@ -102,14 +102,14 @@ footer .btn{background:var(--sky);color:var(--ink)}footer .btn:hover{background:
 <p>Two iPhone and iPad apps for Army aviators and their instructors. FlightBoard Log keeps your own hours, minimums and currency. StandsBoard shows IPs and SPs what the whole unit has due.</p>
 <div class="acts"><a class="btn" href="/app/">Open dashboard</a><a class="plain" href="#flightboard">See the apps</a></div></div>
 <div class="kit"><div class="sun"></div>
-<div class="dev pad"><img src="/img/home/sb1.jpg" width="1125" height="1500" alt="StandsBoard on iPad: the Planner, listing who has items due each month"></div>
-<div class="dev tel"><img src="/img/home/fb1.jpg" width="600" height="1300" alt="FlightBoard Log on iPhone: total flight time and days left on NVG and aircraft currency"></div></div></main>
+<div class="dev pad"><img src="/img/home/sb1.jpg" width="1125" height="1500" alt="StandsBoard on iPad: Currency, listing days left for each crewmember with the first to lapse on top"></div>
+<div class="dev tel"><img src="/img/home/fb1.jpg" width="600" height="1304" alt="FlightBoard Log on iPhone: which currency runs out first, and days left on each"></div></div></main>
 <svg class="ridge" viewBox="0 0 1440 250" preserveAspectRatio="none" aria-hidden="true"><path fill="#a9883f" d="M0 128 110 104 205 118 330 66 420 92 520 74 640 122 760 96 880 112 1010 58 1120 88 1215 70 1330 108 1440 84V250H0Z"/><path fill="#6d6a36" d="M0 176 140 150 260 168 400 128 545 164 690 146 830 176 985 132 1130 160 1270 138 1440 166V250H0Z"/><path fill="#0d3b35" d="M0 222 180 204 380 218 600 196 820 220 1040 200 1240 216 1440 198V250H0Z"/></svg>
 </div>
 
 <section class="app" id="flightboard"><div class="w">
 <div class="lead"><img src="/img/flightboard-256.png" alt=""><div><h2>FlightBoard Log is yours.</h2><p>Log a flight or record it live with GPS. Import your CAFRS reports and the hours, minimums and due dates fill in.</p></div></div>
-<div class="show"><div class="view"><div class="dev tel"><img id="fb-img" src="/img/home/fb1.jpg" width="600" height="1300" alt=""></div></div>
+<div class="show"><div class="view"><div class="dev tel"><img id="fb-img" src="/img/home/fb1.jpg" width="600" height="1304" alt=""></div></div>
 <div><div class="tabs" role="tablist" aria-label="FlightBoard Log screens" data-for="fb"></div>
 <p class="desc" aria-live="polite"></p>
 <p class="also">Also in the app: qualifications and FAA time, simulator periods, and duty day, rest and flight-hour limits.</p></div></div>
@@ -117,7 +117,7 @@ footer .btn{background:var(--sky);color:var(--ink)}footer .btn:hover{background:
 
 <section class="app" id="standsboard"><div class="w">
 <div class="lead"><img src="/img/standsboard-256.png" alt=""><div><h2>StandsBoard is the whole unit.</h2><p>For instructor and standardization pilots. Upload the unit's CAFRS reports and see who is due, who is overdue and what needs a signature.</p></div></div>
-<div class="show"><div class="view"><div class="dev pad"><img id="sb-img" src="/img/home/sb1.jpg" alt=""></div><p class="note">Every name and flight shown on this page is made up.</p></div>
+<div class="show"><div class="view"><div class="dev tel"><img id="sb-img" src="/img/home/sbp1.jpg" width="600" height="1304" alt=""></div><p class="note">Every name and flight shown on this page is made up.</p></div>
 <div><div class="tabs" role="tablist" aria-label="StandsBoard screens" data-for="sb"></div>
 <p class="desc" aria-live="polite"></p>
 <p class="also">Also in the app: 4507 gradeslips from your unit's templates, write-ups, and after action reviews from crews.</p></div></div>
@@ -130,11 +130,11 @@ footer .btn{background:var(--sky);color:var(--ink)}footer .btn:hover{background:
 <footer><div class="w"><div class="end"><img src="/img/suite-512.png" alt="BoardsSuite badge: aircraft in front of an orange sun"><div><h2>Know what's due before it's overdue.</h2><div class="acts"><a class="btn" href="/app/">Open dashboard</a><a class="plain" href="/support">Get help</a></div></div></div>
 <div class="legal"><span>BoardsSuite by <a href="https://boysandco.org">Boys and Co. LLC</a>. Not official U.S. Army products.</span><nav aria-label="Footer"><a href="/flightboard">FlightBoard Log</a><a href="/standsboard">StandsBoard</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></div></div></footer>
 <script>{
-const T={fb:[[1,'Status','Total time, currency with days left, and your semiannual period.'],[2,'Hours','Time by condition, seat, duty and aircraft, with a chart that compares what you choose.'],[3,'Flights','Every flight, with filters that update the totals.'],[4,'Calendar','What you flew each day and when currency runs out.']],
-sb:[[1,'Planner','Everything due across the unit, month by month and person by person.'],[2,'Currency','Aircraft, NVG and hoist currency dates for the whole roster.'],[3,'Roster','Built from CAFRS reports, with overdue tags on each person.'],[4,'No-Notice','Who is due, who is coming up and who missed the window.'],[5,'Progression','Progress toward RL1, with deadlines and excluded days.']]};
+const T={fb:[[1,'Status','What runs out first, days left on every currency, and your semiannual minimums.'],[2,'Hours','Time by condition, seat, duty and aircraft, with a chart that compares what you choose.'],[3,'Flights','Every flight, with filters that update the totals.'],[4,'Calendar','What you flew each day and when currency runs out.']],
+sb:[[1,'Planner','Who closes this month, who is in their window, and what needs your signature.'],[2,'Currency','Aircraft, NVG and hoist currency dates for the whole roster.'],[3,'Roster','Built from CAFRS reports, with what each person needs next to their name.'],[4,'No-Notice','Who is due, who is coming up and who missed the window.'],[5,'Progression','Progress toward RL1, with deadlines and excluded days.']]};
 for(const el of document.querySelectorAll('.tabs')){const k=el.dataset.for,img=document.getElementById(k+'-img'),name=k=='fb'?'FlightBoard Log':'StandsBoard';
 el.innerHTML=T[k].map(([n,t,d],i)=>`<button role="tab" id="${k}-t${n}" aria-controls="${k}-img" aria-selected="${!i}" tabindex="${i?-1:0}"><b>${t}</b><span>${d}</span></button>`).join('');
-const b=[...el.children],desc=el.parentNode.querySelector('.desc'),mq=matchMedia('(max-width:820px)');let cur=0;
-const pick=i=>{cur=i;desc.textContent=T[k][i][2];b.forEach((x,j)=>{x.setAttribute('aria-selected',i==j);x.tabIndex=i==j?0:-1});img.src=`/img/home/${k}${k=='sb'&&mq.matches?'p':''}${T[k][i][0]}.jpg`;img.alt=`${name}: ${T[k][i][1]} screen. ${T[k][i][2]}`};
-b.forEach((x,i)=>{x.onclick=()=>pick(i);x.onkeydown=e=>{const s={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();const j=(i+s+b.length)%b.length;pick(j);b[j].focus()}}});pick(0);mq.addEventListener('change',()=>pick(cur))}
+const b=[...el.children],desc=el.parentNode.querySelector('.desc');
+const pick=i=>{desc.textContent=T[k][i][2];b.forEach((x,j)=>{x.setAttribute('aria-selected',i==j);x.tabIndex=i==j?0:-1});img.src=`/img/home/${k=='sb'?'sbp':k}${T[k][i][0]}.jpg`;img.alt=`${name}: ${T[k][i][1]} screen. ${T[k][i][2]}`};
+b.forEach((x,i)=>{x.onclick=()=>pick(i);x.onkeydown=e=>{const s={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();const j=(i+s+b.length)%b.length;pick(j);b[j].focus()}}});pick(0)}
 }</script></body></html>
