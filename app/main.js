@@ -5,7 +5,8 @@ import * as C from './crypto.js';
 import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
-import { makeMirror, icon } from './mirror.js?v=24';
+import { makeMirror, icon, bar } from './mirror.js?v=25';
+import * as I from './ipad.js?v=25';
 
 const SUPABASE_URL = 'https://ietmngulhidenyzhjuqj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';
@@ -43,6 +44,7 @@ function fmtTime(d) {
   const x = new Date(d);
   return `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
 }
+const FULL_MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const h1 = (n) => (Math.round(n * 10) / 10).toFixed(1);
 function stamp() {
   const d = new Date();
@@ -293,14 +295,15 @@ async function start(session) {
 // ---------- app ----------
 
 // The two apps, each with its own tabs in the app's order and names.
-const FB_TABS = [['mfd', 'MFD', 'plane'], ['status', 'Status', 'gauge'], ['hours', 'Hours', 'bars'], ['recency', 'Recency', 'clock'], ['quals', 'Qualifications', 'seal'],
-  ['upload', 'Documents', 'tray'], ['log', 'Flights and Simulators', 'book'], ['fighter', 'Fighter Management', 'alert'], ['calendar', 'Calendar', 'cal'],
-  ['fb-profile', 'Profile', 'person'], ['fb-help', 'Help', 'help']];
-const SB_TABS = [['unit', 'Planner', 'cal'], ['sb-prog', 'Progression', 'chart'], ['sb-nn', 'No-Notice Evaluations', 'bolt'], ['sb-cur', 'Currency', 'clock'], ['sb-slips', 'Gradeslips', 'check'],
-  ['sb-roster', 'Roster', 'people'], ['sb-quals', 'Qualifications', 'seal'], ['upload-sb', 'Documents', 'tray'], ['sb-wu', 'Write-ups', 'pencil'], ['sb-aar', 'After Action Reviews', 'doc'],
+const FB_TABS = [['mfd', 'MFD', 'plane'], ['calendar', 'Calendar', 'cal'], ['fighter', 'Fighter Management', 'alert'], ['status', 'Status', 'gauge'], ['log', 'Flights and Simulators', 'book'],
+  ['hours', 'Hours', 'bars'], ['recency', 'Recency', 'history'], ['quals', 'Qualifications', 'seal'], ['upload', 'Documents', 'folder'], ['fb-profile', 'Profile', 'person'], ['fb-help', 'Help', 'help']];
+const SB_TABS = [['unit', 'Planner', 'cal'], ['sb-roster', 'Roster', 'people'], ['sb-cur', 'Currency', 'history'], ['sb-slips', 'Gradeslips', 'check'], ['sb-prog', 'Progression', 'chart'],
+  ['sb-nn', 'No-Notice Evaluations', 'bolt'], ['sb-wu', 'Write-ups', 'pencil'], ['sb-quals', 'Qualifications', 'seal'], ['upload-sb', 'Documents', 'folder'], ['sb-aar', 'After Action Reviews', 'chat'],
   ['sb-org', 'Org', 'org'], ['browser', 'Profile and Settings', 'person'], ['sb-help', 'Help', 'help']];
 const WEB_TABS = [['push', 'Unit flights', 'up'], ['flier', 'Join flier', 'qr']];
-const VIEWS = { mfd: () => viewMFD(), status: () => viewFBPage('Status', 'status', viewStatus), hours: () => viewHours(), recency: () => viewFBPage('Task Recency', 'recency', viewRecency),
+// Phones: four pages on a bottom bar, the rest under More, like the apps.
+const BAR = { fb: [['mfd', 'MFD'], ['calendar', 'Calendar'], ['fighter', 'Fighter'], ['status', 'Status']], sb: [['unit', 'Planner'], ['sb-roster', 'Roster'], ['sb-cur', 'Currency'], ['sb-slips', 'Gradeslips']] };
+const VIEWS = { mfd: () => viewMFD(), status: () => viewFBPage('Status', 'status', viewStatus), hours: () => viewHours(), recency: () => viewFBPage('Recency', 'recency', viewRecency),
   quals: () => viewFBPage('Qualifications', 'quals', viewQuals), upload: () => viewUpload('FB'), log: () => viewFlights(), fighter: () => viewFBPage('Fighter Management', 'fighter'),
   calendar: () => viewCalendar(), 'fb-profile': () => viewProfile('FB'), 'fb-help': () => viewFBPage('Help', 'help'),
   unit: () => viewPlanner(), 'sb-prog': () => viewSBPage('Progression', 'progression', viewSBProg), 'sb-nn': () => viewNoNotice(), 'sb-cur': () => viewCurrency(), 'sb-slips': () => viewSlips(),
@@ -310,7 +313,7 @@ const appOf = (tab) => (FB_TABS.some((t) => t[0] === tab) ? 'fb' : 'sb');
 const ui = {};
 const mirror = makeMirror({ el, note, ui, redraw: () => { if (S.paint) S.paint(); } });
 
-function go(tab) { S.tab = tab; S.last[appOf(tab)] = tab; renderApp(); }
+function go(tab) { S.tab = tab; S.last[appOf(tab)] = tab; S.more = false; ui.person = ''; renderApp(); }
 
 function renderApp() {
   S.rendered = true;
@@ -327,17 +330,21 @@ function renderApp() {
   } }, el('img', { src: img, alt: '' }), name);
   const tab = ([k, t, i]) => el('button', { class: S.tab === k ? 'on' : '', 'aria-current': S.tab === k ? 'page' : null, onclick: () => { window.scrollTo(0, 0); go(k); } }, icon(i), el('span', {}, t));
   const list = app === 'fb' ? FB_TABS : SB_TABS.filter((t) => t[0] !== 'sb-cur' || !S.sbCurOff);
-  const nav = el('nav', { class: 'tabs', 'aria-label': app === 'fb' ? 'FlightBoard' : 'StandsBoard' }, list.map(tab),
+  const pages = (cls) => el('nav', { class: cls, 'aria-label': app === 'fb' ? 'FlightBoard' : 'StandsBoard' }, list.map(tab),
     app === 'sb' && isAdmin ? [el('div', { class: 'navlabel' }, 'Website tools'), WEB_TABS.map(tab)] : null);
-  const oldNav = $('.tabs');
-  const x = oldNav ? oldNav.scrollLeft : 0;
   const y = $('.side').scrollTop;
   $('#nav').replaceChildren(el('div', { class: 'apps', role: 'group', 'aria-label': 'Apps' },
-    tile('fb', 'FlightBoard', '/img/flightboard-256.png', 'status'), tile('sb', 'StandsBoard', '/img/standsboard-256.png', 'unit')), nav);
+    tile('fb', 'FlightBoard', '/img/flightboard-256.png', 'status'), tile('sb', 'StandsBoard', '/img/standsboard-256.png', 'unit')), pages('tabs'));
   $('.side').scrollTop = y;
-  nav.scrollLeft = x;
-  const on = nav.querySelector('.on');   // phones: the tab row scrolls sideways
-  if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2;
+  const main4 = BAR[app].filter((t) => list.some((x) => x[0] === t[0]));
+  const onBar = main4.some((t) => t[0] === S.tab) && !S.more;
+  $('#bar').replaceChildren(...main4.map(([k, t]) => el('button', { class: onBar && S.tab === k ? 'on' : '', 'aria-current': onBar && S.tab === k ? 'page' : null, onclick: () => { window.scrollTo(0, 0); go(k); } }, icon(list.find((x) => x[0] === k)[2]), el('span', {}, t))),
+    el('button', { class: onBar ? '' : 'on', 'aria-current': S.more ? 'page' : null, onclick: () => { window.scrollTo(0, 0); S.more = true; renderApp(); } }, icon('grid'), el('span', {}, 'Menu')));
+  if (S.more) {
+    S.turn = (S.turn || 0) + 1; S.shownTab = ''; S.quiet = false;
+    setMain(el('section', { class: 'mirror' }, el('h1', { class: 'm-title' }, app === 'fb' ? 'FlightBoard' : 'StandsBoard'), pages('morelist')));
+    return;
+  }
   // Switching tabs shows "Loading…"; redrawing the same tab (a refresh) swaps the content in place.
   const same = S.shownTab === S.tab;
   const turn = S.turn = (S.turn || 0) + 1;
@@ -404,8 +411,7 @@ async function viewLog() {
   yearSel.onchange = draw;
   acSel.onchange = draw;
   draw();
-  setMain(el('section', { class: 'card' }, el('h2', {}, 'Flights and Simulators'), logSeg(snap),
-    note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), tiles,
+  setMain(el('section', { class: 'mirror wide' }, pageHead('Flights', madeLine(snap, 'FlightBoard')), el('div', { class: 'm-controls' }, logSeg(snap)), tiles,
     el('div', { class: 'row' }, yearSel, acSel), out));
 }
 
@@ -416,91 +422,60 @@ async function fbSnap(title) {
   if (!p) return null;
   const snap = await snapFile('WebDash-FB.json');
   if (!snap) {
-    setMain(el('section', { class: 'card' }, el('h2', {}, title),
-      note('Nothing here yet. Open FlightBoard on your phone (signed in) after approving this browser – it sends a read-only copy of your log.')));
+    setMain(el('section', { class: 'mirror' }, pageHead(title), el('div', { class: 'card' },
+      note('Nothing here yet. Open FlightBoard on your phone (signed in) after approving this browser – it sends a read-only copy of your log.'))));
     return null;
   }
   return snap;
 }
 function fbCard(title, snap, ...kids) {
-  setMain(el('section', { class: 'card' }, el('h2', {}, title),
-    note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), ...kids));
+  setMain(el('section', { class: 'mirror wide' }, pageHead(title, madeLine(snap, 'FlightBoard')), el('div', { class: 'card' }, ...kids)));
 }
 function needsUpdate(title, snap) {
   fbCard(title, snap, note('Update FlightBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
 }
-// Hours: same layout as the FlightBoard Hours tab (All / Rated / NRCM, totals, Day vs NVG, breakdowns).
+// Hours: same layout as the FlightBoard Hours page.
 const DUTY_NAMES = { PI: 'Pilot', CP: 'Copilot', PC: 'Pilot in Command', IP: 'Instructor Pilot', SP: 'Standardization Instructor Pilot',
   IE: 'Instrument Examiner', UT: 'Unit Trainer', ME: 'Maintenance Test Pilot Evaluator', MP: 'Maintenance Test Pilot', XP: 'Experimental Test Pilot',
   CE: 'Crew Chief', FE: 'Flight Engineer', FI: 'Flight Instructor', SI: 'Standardization Instructor', DG: 'Door Gunner' };
 const NRCM = new Set(['CE', 'FE', 'FI', 'SI', 'MO', 'OR', 'DG', 'CA']);
-const MODE_NAMES = { D: ['Day', 'day'], N: ['Night', 'night'], NG: ['NVG', 'nvg'], NS: ['NVS', 'nvg'], H: ['Hood', 'hood'], W: ['Weather (WX)', 'wx'] };
+const MODE_NAMES = { D: ['Day', 'amber'], N: ['Night', 'purple'], NG: ['NVG', 'accent'], NS: ['NVS', 'accent'], H: ['Hood', 'purple'], W: ['Weather (WX)', 'blue'] };
 const MODE_ORDER = ['D', 'N', 'NG', 'NS', 'H', 'W'];
 const SEAT_NAMES = { L: 'Left', R: 'Right' };
 const MISSION_NAMES = { T: 'Training', S: 'Service', F: 'Maintenance Test', A: 'Acceptance Test', C: 'Combat', M: 'Maintenance' };
 
-function hrRow(name, v, total, color = 'green') {
-  const pct = total ? Math.round((v / total) * 100) : 0;
-  return el('div', { class: 'hrow ' + color },
-    el('div', { class: 'hline' }, el('i', { class: 'dot' }), el('span', { class: 'hname' }, name), el('b', {}, h1(v)), el('em', {}, pct + '%')),
-    el('meter', { class: 'hbar', min: '0', max: String(total || 1), value: String(v) }));
-}
 function hrSection(title, rows, total, opts = {}) {
   const keys = Object.keys(rows);
   if (!keys.length) return '';
   const sorted = opts.keep ? keys : keys.sort((a, b) => rows[b] - rows[a]);
-  return el('section', { class: 'hsec' }, el('h3', {}, title), el('div', { class: 'hcard' },
-    opts.head || '', sorted.map((k) => hrRow(opts.name ? opts.name(k) : k, rows[k], total, opts.color ? opts.color(k) : 'green'))));
+  return el('section', { class: 'm-sec' }, mirror.head(title, opts.n), el('div', { class: 'm-card' }, sorted.map((k) => mirror.row({ t: opts.name ? opts.name(k) : k, c: 'text',
+    r: [`${h1(rows[k])}  ${total ? Math.round((rows[k] / total) * 100) : 0}%`, 'text'], bar: [total ? rows[k] / total : 0, opts.color ? opts.color(k) : 'accent'] }))));
 }
 function sumBy(list, keyOf) {
   const o = {};
   for (const f of list) { const k = keyOf(f); if (k) o[k] = (o[k] || 0) + f.hrs; }
   return o;
 }
-function donut(a, b) {
-  const t = a + b || 1;
-  const r = 70; const c = 2 * Math.PI * r;
-  const ns = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('class', 'donut');
-  const arc = (len, off, cls) => {
-    const e = document.createElementNS(ns, 'circle');
-    for (const [k, v] of Object.entries({ cx: 100, cy: 100, r, fill: 'none', 'stroke-width': 34, 'stroke-dasharray': `${Math.max(0, len - 3)} ${c}`, 'stroke-dashoffset': String(-off), transform: 'rotate(-90 100 100)', class: cls })) e.setAttribute(k, v);
-    return e;
-  };
-  svg.append(arc((a / t) * c, 0, 'seg-day'), arc((b / t) * c, (a / t) * c, 'seg-nvg'));
-  return svg;
-}
-
 async function viewHours() {
   const snap = await fbSnap('Hours');
   if (!snap) return;
   const flights = snap.flights || [];
-  let who = 'All';
+  const who = ui.hrWho || 'All';
   const years = [...new Set(flights.map((f) => f.d.slice(0, 4)))].sort().reverse();
-  const yearSel = el('select', {}, el('option', { value: '' }, 'All years'), years.map((y) => el('option', { value: y }, y)));
-  const acSel = el('select', {}, el('option', { value: '' }, 'All aircraft'), [...new Set(flights.map((f) => f.ac))].sort().map((a) => el('option', { value: a }, a)));
-  const seg = el('div', { class: 'seg' });
-  const out = el('div');
-  function draw() {
-    seg.replaceChildren(...['All', 'Rated', 'NRCM'].map((k) => el('button', { class: who === k ? 'on' : '', onclick: () => { who = k; draw(); } }, k)));
-    const list = flights.filter((f) => (!yearSel.value || f.d.startsWith(yearSel.value)) && (!acSel.value || f.ac === acSel.value)
+  const crafts = [...new Set(flights.map((f) => f.ac))].sort();
+  const controls = [mirror.seg([['Rated', 'Rated'], ['NRCM', 'NRCM'], ['All', 'All']], who, (k) => { ui.hrWho = k; renderApp(); }),
+    mirror.select('Year', [['', 'All years'], ...years.map((y) => [y, y])], ui.hrYear || '', (v) => { ui.hrYear = v; renderApp(); }),
+    mirror.select('Aircraft', [['', 'All aircraft'], ...crafts.map((a) => [a, a])], ui.hrAc || '', (v) => { ui.hrAc = v; renderApp(); })];
+  mirrorPage('Hours', snap, 'FlightBoard', controls, () => {
+    const list = flights.filter((f) => (!ui.hrYear || f.d.startsWith(ui.hrYear)) && (!ui.hrAc || f.ac === ui.hrAc)
       && (who === 'All' || (who === 'NRCM') === NRCM.has((f.duty || '').toUpperCase())));
     const total = list.reduce((s, f) => s + f.hrs, 0);
     const mode = {};
     for (const f of list) for (const [m, v] of Object.entries(f.m || {})) mode[m] = (mode[m] || 0) + v;
     const g = (k) => mode[k] || 0;
-    const tot = el('div', { class: 'htot' }, [['Total', total], ['NVD', g('NG') + g('NS')], ['Night', g('N')], ['H/W', g('H') + g('W')]]
-      .map(([t, v]) => el('div', {}, el('span', {}, t), el('b', {}, h1(v)))));
-    const day = g('D'); const nvg = g('NG') + g('NS');
-    const dv = el('section', { class: 'hsec' }, el('h3', {}, 'Day vs NVG'), el('div', { class: 'hcard dvn' },
-      el('div', { class: 'dwrap' }, donut(day, nvg), el('div', { class: 'dmid' }, el('b', {}, h1(day + nvg)), el('span', {}, 'HRS'))),
-      el('div', { class: 'dleg' },
-        el('div', { class: 'day' }, el('i'), el('span', {}, 'DAY'), el('b', {}, h1(day) + ' hrs'), el('em', {}, Math.round((day / (day + nvg || 1)) * 100) + '%')),
-        el('div', { class: 'nvg' }, el('i'), el('span', {}, 'NVG'), el('b', {}, h1(nvg) + ' hrs'), el('em', {}, Math.round((nvg / (day + nvg || 1)) * 100) + '%')))));
+    const nvg = g('NG') + g('NS');
     const modes = {};
     for (const k of [...MODE_ORDER, ...Object.keys(mode).filter((k) => !MODE_ORDER.includes(k))]) if (mode[k]) modes[k] = mode[k];
-    const totalRow = el('div', { class: 'htotal' }, el('span', {}, 'Total Time'), el('b', {}, h1(total) + ' hrs'));
     const wxList = list.filter((f) => f.m && f.m.W && !NRCM.has((f.duty || '').toUpperCase()));
     const wx = {};
     for (const f of wxList) { const k = ['PI', 'CP'].includes((f.duty || '').toUpperCase()) ? 'PI' : 'PC'; wx[k] = (wx[k] || 0) + f.m.W; }
@@ -508,29 +483,22 @@ async function viewHours() {
     const wxRows = {};
     if (wx.PC) wxRows.PC = wx.PC;
     if (wx.PI) wxRows.PI = wx.PI;
-    const dutyName = (k) => (DUTY_NAMES[k] ? `${k} – ${DUTY_NAMES[k]}` : k);
-    const missName = (k) => { const c = k.trim().charAt(0).toUpperCase(); return k.length > 2 && MISSION_NAMES[c] && k.toUpperCase().startsWith(MISSION_NAMES[c].toUpperCase()) ? `${c} – ${k}` : (MISSION_NAMES[k] ? `${k} – ${MISSION_NAMES[k]}` : k); };
-    out.replaceChildren(el('div', { class: 'hhead' }, seg, tot),
-      // Two independent columns so a short box never leaves a gap under it (one column on phones, app order).
-      el('div', { class: 'hgrid' },
-        el('div', { class: 'hcol' },
-          dv,
-          wxTot ? hrSection('Weather (WX) by PC / PI', wxRows, wxTot, { keep: true, head: el('div', { class: 'htotal' }, el('span', {}, 'Total WX'), el('b', { class: 'dim' }, h1(wxTot) + ' hrs')), color: (k) => (k === 'PC' ? 'wx' : 'day') }) : '',
-          hrSection('By Seat', Object.fromEntries(Object.entries(sumBy(list, (f) => f.seat)).sort((a, b) => a[0].localeCompare(b[0]))), total, { keep: true, name: (k) => SEAT_NAMES[k] || k }),
-          hrSection('By Mission', sumBy(list, (f) => f.mission), total, { name: missName })),
-        el('div', { class: 'hcol' },
-          hrSection('By Flight Mode', modes, total, { keep: true, head: totalRow, name: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][0] : k), color: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][1] : 'green') }),
-          hrSection('By Duty Position', sumBy(list, (f) => (f.duty || '').toUpperCase()), total, { name: dutyName }),
-          hrSection('By Aircraft', sumBy(list, (f) => f.ac), total))));
-  }
-  yearSel.onchange = draw;
-  acSel.onchange = draw;
-  draw();
-  setMain(el('section', { class: 'hours' }, el('div', { class: 'hrhead' }, el('h2', {}, 'Hours'), el('div', { class: 'row' }, yearSel, acSel)),
-    note(`Read-only copy from FlightBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), out));
+    const dutyName = (k) => (DUTY_NAMES[k] ? `${k}, ${DUTY_NAMES[k]}` : k);
+    const missName = (k) => { const c = k.trim().charAt(0).toUpperCase(); return k.length > 2 && MISSION_NAMES[c] && k.toUpperCase().startsWith(MISSION_NAMES[c].toUpperCase()) ? k : (MISSION_NAMES[k] ? MISSION_NAMES[k] : k); };
+    const pct = (v) => (total ? Math.round((v / total) * 100) : 0) + '%';
+    return [el('div', { class: 'm-total' }, el('div', { class: 'm-big' }, h1(total), el('small', {}, 'hours'))),
+      bar(total ? nvg / total : 0, 'm-split'),
+      el('div', { class: 'm-card' }, mirror.row({ t: 'NVG', c: 'text', thin: true, dot: null, r: [`${h1(nvg)}  ${pct(nvg)}`, 'accent'] }), mirror.row({ t: 'Other', c: 'text', thin: true, r: [`${h1(total - nvg)}  ${pct(total - nvg)}`, 'text'] })),
+      mirror.tiles([['NVD', h1(nvg), 'text'], ['Night', h1(g('N')), 'text'], ['Hood and weather', h1(g('H') + g('W')), 'text']], 3),
+      hrSection('By flight mode', modes, total, { keep: true, name: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][0] : k), color: (k) => (MODE_NAMES[k] ? MODE_NAMES[k][1] : 'accent') }),
+      hrSection('By duty', sumBy(list, (f) => (f.duty || '').toUpperCase()), total, { name: dutyName }),
+      hrSection('By seat', Object.fromEntries(Object.entries(sumBy(list, (f) => f.seat)).sort((a, b) => a[0].localeCompare(b[0]))), total, { keep: true, name: (k) => SEAT_NAMES[k] || k }),
+      hrSection('By mission', sumBy(list, (f) => f.mission), total, { name: missName }),
+      hrSection('By aircraft', sumBy(list, (f) => f.ac), total),
+      wxTot ? hrSection('Weather by PC and PI', wxRows, wxTot, { keep: true, n: h1(wxTot) + ' h', color: () => 'blue' }) : ''];
+  });
 }
 
-// Status, Recency and Qualifications come from the app (it does the ATM math); older app versions don't send them.
 async function viewStatus() {
   const snap = await fbSnap('Status');
   if (!snap) return;
@@ -542,7 +510,7 @@ async function viewStatus() {
     el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ['Requirement', 'Done', 'Required', 'Left', 'Progress'].map((t) => el('th', {}, t)))),
       el('tbody', {}, rows.map((r) => {
         return el('tr', { class: r.lvl === 'overdue' ? 'bad' : '' }, el('td', {}, r.t), el('td', { class: 'num' }, h1(r.have)), el('td', { class: 'num' }, h1(r.need)),
-          el('td', { class: 'num' }, h1(Math.max(0, r.need - r.have))), el('td', {}, el('meter', { class: 'bar', min: '0', max: String(r.need || 1), value: String(Math.min(r.have, r.need || 1)) })));
+          el('td', { class: 'num' }, h1(Math.max(0, r.need - r.have))), el('td', {}, bar(r.have / (r.need || 1), 'bar c-accent')));
       })))),
     (st.next || []).length ? el('div', { class: 'bd' }, el('h3', {}, 'Coming due'), (st.next || []).map((i) => el('div', { class: 'lvl-' + (i.lvl || 'ok') }, `${i.t}${i.due ? ' · ' + fmtDate(i.due) : ''}`))) : '');
 }
@@ -762,10 +730,10 @@ async function viewUpload(preset, before) {
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); take([...e.dataTransfer.files]); });
-  setMain(...(before ? [before] : []), el('section', { class: 'card' }, el('h2', {}, before ? 'Upload' : 'Documents'),
+  setMain(el('section', { class: 'mirror' }, pageHead('Documents'), mirror.head('Import a file'), el('div', { class: 'card' },
     note('Send any report or document to FlightBoard, StandsBoard or both: Flight Data (.xlsx, recommended), 2408-12, Individual Flight Hours, Unit Personnel Roster, 7120/7122, quals and the other reports the apps take. Each app reads it with its own importer the next time it opens – you review there.'),
     el('p', { class: 'warn' }, 'Before anything leaves this computer: DoD ID (EDI_PI) and SSN columns are removed (StandsBoard gets a fingerprint instead), dates of birth are cut to the month, and the file is encrypted so only your devices can open it.'),
-    el('div', { class: 'row' }, el('label', {}, 'Default for new files ', dest)), drop, list, sendBtn));
+    el('div', { class: 'row' }, el('label', {}, 'Default for new files ', dest)), drop, list, sendBtn), before || ''));
 }
 
 // ---- Documents (note 289): StandsBoard Upload + Export, like the app ----
@@ -775,7 +743,7 @@ async function viewSBDocs() {
   let snap = null;
   try { snap = await snapFile('WebDash-SB.json'); } catch (_) { /* none yet */ }
   const msg = el('p', { class: 'note' });
-  const card = el('section', { class: 'card' }, el('h2', {}, 'Export'), el('h3', {}, 'Training meeting slide'),
+  const card = el('div', { class: 'card' },
     note('PowerPoint (.pptx): people in progression with the date they must reach the next RL, and APART windows grouped like the Planner. Same rows as StandsBoard → Documents → Export. Names, RL and dates only.'));
   if (!snap || !snap.slide) {
     card.append(note(snap ? 'Update StandsBoard to 2.0.20 and open it once (signed in) – then the slide can be downloaded here.' : 'Nothing here yet. Open StandsBoard (signed in) after approving this browser.'));
@@ -796,7 +764,7 @@ async function viewSBDocs() {
     } }, 'Download training meeting slide (.pptx)');
     card.append(note(`Data from StandsBoard · ${fmtDate(made)} ${fmtTime(made)} · ${(snap.slide.rows || []).filter((r) => !r.b).length} rows`), btn, msg);
   }
-  return viewUpload('SB', card);
+  return viewUpload('SB', el('section', { class: 'm-sec' }, mirror.head('Training meeting slide'), card));
 }
 
 // ---- Unit flights (note 264) ----
@@ -1013,7 +981,7 @@ function browserCard() {
     await C.forgetIdentity(S.UID);
     await sb.auth.signOut();
   } }, 'Remove this browser and sign out');
-  return el('section', { class: 'm-sec' }, el('h3', { class: 'm-h' }, 'This browser'), el('div', { class: 'm-card m-pad' },
+  return el('section', { class: 'm-sec' }, mirror.head('This browser'), el('div', { class: 'm-card m-pad' },
     el('p', {}, 'Code: ', el('b', { class: 'mono' }, codeOf(S.id.fp))),
     el('ul', {}, S.boards.map((b) => el('li', {}, (b.kind === 'personal' ? 'Personal' : b.name) + ' – ' + (S.keys[b.id] ? 'approved' : 'waiting for approval')))),
     note('Signed in as ' + S.email + '. The key stays in this browser only. Use Remove on a shared or government computer when you\'re done.'),
@@ -1022,23 +990,24 @@ function browserCard() {
 
 // ---- Pages drawn like the apps (Dec 22) ----
 
-const madeLine = (snap, app) => el('p', { class: 'm-made' }, `View only · from ${app} ${fmtDate(snap.made)} ${fmtTime(snap.made)}`);
+const madeLine = (snap, app) => el('p', { class: 'm-made' }, `View only, from ${app} ${fmtDate(snap.made)} ${fmtTime(snap.made)}`);
+const pageHead = (title, made) => el('header', { class: 'm-head' }, el('h1', { class: 'm-title' }, title), made || '');
 
 /** Title, controls that stay put, and content redrawn in place by S.paint. */
-function mirrorPage(title, snap, app, controls, draw) {
+function mirrorPage(title, snap, app, controls, draw, wide) {
   const out = el('div');
   const paint = () => {
     const at = [...out.querySelectorAll('button')].indexOf(document.activeElement);
-    out.replaceChildren(...[draw()].flat().filter(Boolean));
+    out.replaceChildren(...[draw()].flat(3).filter(Boolean));
     if (at >= 0) { const b = out.querySelectorAll('button')[at]; if (b) b.focus({ preventScroll: true }); }
   };
   paint();
   S.paint = paint;
-  setMain(el('section', { class: 'mirror' }, el('h1', { class: 'm-title' }, title), madeLine(snap, app), controls && controls.length ? el('div', { class: 'm-controls' }, controls) : '', out));
+  setMain(el('section', { class: 'mirror' + (wide ? ' ' + wide : '') }, pageHead(title, madeLine(snap, app)), controls && controls.length ? el('div', { class: 'm-controls' }, controls) : '', out));
 }
 
 function askUpdate(title, snap, app) {
-  setMain(el('section', { class: 'mirror' }, el('h1', { class: 'm-title' }, title), madeLine(snap, app),
+  setMain(el('section', { class: 'mirror' }, pageHead(title, madeLine(snap, app)),
     note(`Update ${app} on your phone and open it once – newer versions send this page to the dashboard.`)));
 }
 
@@ -1046,14 +1015,17 @@ async function viewFBPage(title, key, older) {
   const snap = await fbSnap(title);
   if (!snap) return;
   if (!snap.pages || !snap.pages[key]) { if (older) await older(); else askUpdate(title, snap, 'FlightBoard'); return; }
-  mirrorPage(title, snap, 'FlightBoard', null, () => mirror.blocks(snap.pages[key], { key }));
+  const shape = { status: I.status, recency: I.recency }[key] || ((b) => I.tidy(b));
+  mirrorPage(title, snap, 'FlightBoard', null, () => mirror.blocks(shape(snap.pages[key]), { key }));
 }
 
 async function viewSBPage(title, key, older) {
   const snap = await sbSnap(title);
   if (!snap) return;
   if (!snap.pages || !snap.pages[key]) { if (older) await older(); else askUpdate(title, snap, 'StandsBoard'); return; }
-  mirrorPage(title, snap, 'StandsBoard', null, () => mirror.blocks(snap.pages[key], { key }));
+  const name = I.caser(snap.people);
+  const shape = key === 'progression' ? I.progression : I.tidy;
+  mirrorPage(title, snap, 'StandsBoard', null, () => mirror.blocks(shape(snap.pages[key], name), { key }));
 }
 
 function searchBox(label, get, set) {
@@ -1079,8 +1051,8 @@ async function viewMFD() {
   tick();
   clearInterval(S.clock);
   S.clock = setInterval(() => { if (time.isConnected) tick(); else clearInterval(S.clock); }, 1000);
-  setMain(el('section', { class: 'mirror' }, el('h1', { class: 'm-title' }, 'MFD'),
-    el('div', { class: 'm-card m-pad' }, el('div', { class: 'm-stats' }, el('div', { class: 'm-stat' }, el('span', {}, 'LOCAL'), time), el('div', { class: 'm-stat' }, el('span', {}, 'ZULU'), zulu)), day),
+  setMain(el('section', { class: 'mirror' }, pageHead('MFD'),
+    el('div', { class: 'm-card m-pad' }, el('div', { class: 'm-stats' }, el('div', { class: 'm-stat' }, el('span', {}, 'Local'), time), el('div', { class: 'm-stat' }, el('span', {}, 'Zulu'), zulu)), day),
     el('p', { class: 'm-foot' }, 'Weather, sun and moon, GPS tracking, fuel check, stopwatch and notes run live on your iPhone or iPad. Open FlightBoard for those.')));
 }
 
@@ -1088,7 +1060,6 @@ async function viewMFD() {
 function logSeg(snap) {
   return mirror.seg([['list', 'List'], ['table', 'Table and totals']], ui.logTable ? 'table' : 'list', (k) => { ui.logTable = k === 'table'; renderApp(); });
 }
-const MODE_COLOR = { D: 'amber', N: 'purple', NG: 'accent', NS: 'accent', H: 'purple', W: 'blue' };
 async function viewFlights() {
   if (ui.logTable) return viewLog();
   const snap = await fbSnap('Flights and Simulators');
@@ -1096,23 +1067,28 @@ async function viewFlights() {
   const all = [...(snap.flights || []).map((f) => ({ d: f.d, f })), ...(snap.sims || []).map((s) => ({ d: s.d, s }))].sort((a, b) => b.d.localeCompare(a.d));
   const show = ui.logShow || 'all';
   const text = ({ f, s }) => (f ? [f.from, f.to, f.ac, f.tail, f.duty, f.seat, f.mission, f.lead, fmtDate(f.d)] : ['simulator', s.dev, fmtDate(s.d)]).filter(Boolean).join(' ').toLowerCase();
-  const date = (d) => el('div', { class: 'm-date' }, el('b', {}, String(+d.slice(8, 10))), el('span', {}, MON[+d.slice(5, 7) - 1].toUpperCase()), el('small', {}, d.slice(0, 4)));
+  const date = (d) => el('div', { class: 'm-date' }, el('b', {}, String(+d.slice(8, 10))), el('small', {}, ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00').getDay()]));
   const line = ({ d, f, s }) => {
-    const title = s ? 'Simulator' + (s.dev ? ' · ' + s.dev : '') : f.local ? 'Local · ' + (f.from || 'LOCAL') : [f.from, f.to].filter(Boolean).join(' → ') || f.ac;
-    const sub = s ? '' : [[f.ac, f.tail].filter(Boolean).join(' '), f.duty, f.seat, f.lead, f.mission].filter(Boolean).join(' · ');
-    const chips = s ? [['SIM', 'dim'], s.nvd > 0 ? ['NVD ' + h1(s.nvd), 'accent'] : null, s.wx > 0 ? ['W ' + h1(s.wx), 'blue'] : null].filter(Boolean)
-      : Object.entries(f.m || {}).map(([m, v]) => [m + ' ' + h1(v), MODE_COLOR[m] || 'dim']);
-    return el('div', { class: 'm-item' }, el('div', { class: 'm-row' }, date(d), el('div', { class: 'm-main' }, el('div', { class: 'm-t' }, title, f && f.mins ? mirror.tag(['MINS', 'accent']) : ''),
+    const title = s ? 'Simulator' + (s.dev ? ', ' + s.dev : '') : f.local ? 'Local' + (f.from ? ', ' + f.from : '') : [f.from, f.to].filter(Boolean).join(' → ') || f.ac;
+    const sub = s ? '' : [[f.ac, f.tail].filter(Boolean).join(' '), f.duty, f.seat ? (SEAT_NAMES[f.seat] || f.seat).toLowerCase() + ' seat' : '', f.lead, MISSION_NAMES[f.mission] || f.mission].filter(Boolean).join(', ');
+    const chips = s ? [s.nvd > 0 ? ['NVD ' + h1(s.nvd), 'text'] : null, s.wx > 0 ? ['Weather ' + h1(s.wx), 'text'] : null].filter(Boolean)
+      : Object.entries(f.m || {}).map(([m, v]) => [(MODE_NAMES[m] ? MODE_NAMES[m][0].replace(' (WX)', '') : m) + ' ' + h1(v), 'text']);
+    return el('div', { class: 'm-item' }, el('div', { class: 'm-row' }, date(d), el('div', { class: 'm-main' }, el('div', { class: 'm-t' }, title, f && f.mins ? mirror.tag(['Mins', 'accent']) : ''),
       sub ? el('div', { class: 'm-s c-dim' }, sub) : '', el('div', { class: 'm-tags' }, chips.map(mirror.tag))), el('div', { class: 'm-right' }, el('b', {}, h1(f ? f.hrs : s.hrs)))));
   };
-  mirrorPage('Flights', snap, 'FlightBoard', [logSeg(snap), mirror.select('Show', [['all', 'Flights & Sims'], ['flights', 'Flights'], ['sims', 'Simulators']], show, (v) => { ui.logShow = v; renderApp(); }),
+  mirrorPage('Flights', snap, 'FlightBoard', [logSeg(snap), mirror.seg([['all', 'All'], ['flights', 'Flights'], ['sims', 'Simulator']], show, (v) => { ui.logShow = v; renderApp(); }),
     searchBox('Search flights', () => ui.logQ, (v) => { ui.logQ = v; ui.logAll = false; })], () => {
     const words = (ui.logQ || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const list = all.filter((x) => (show === 'all' || (show === 'sims') === !!x.s) && words.every((w) => text(x).includes(w)));
     const shown = ui.logAll ? list : list.slice(0, 100);
-    return [el('p', { class: 'm-foot' }, `${list.length} found · ${h1(list.reduce((t, x) => t + (x.f || x.s).hrs, 0))} hrs`),
-      el('div', { class: 'm-card' }, shown.length ? shown.map(line) : el('div', { class: 'm-empty' }, 'Nothing matches.'),
-        list.length > shown.length ? el('button', { class: 'm-more', onclick: () => { ui.logAll = true; S.paint(); } }, `Show all ${list.length} ▾`) : '')];
+    const months = new Map();
+    for (const x of list) { const k = x.d.slice(0, 7); months.set(k, (months.get(k) || 0) + (x.f || x.s).hrs); }
+    const groups = [];
+    for (const x of shown) { const k = x.d.slice(0, 7); if (!groups.length || groups[groups.length - 1][0] !== k) groups.push([k, []]); groups[groups.length - 1][1].push(x); }
+    return [ui.logQ ? el('p', { class: 'm-foot' }, `${list.length} found, ${h1(list.reduce((t, x) => t + (x.f || x.s).hrs, 0))} h`) : '',
+      groups.length ? groups.map(([k, xs]) => el('section', { class: 'm-sec' }, mirror.head(`${FULL_MON[+k.slice(5) - 1]} ${k.slice(0, 4)}`, h1(months.get(k)) + ' h'), el('div', { class: 'm-card' }, xs.map(line))))
+        : el('div', { class: 'm-card' }, el('div', { class: 'm-empty' }, 'Nothing matches.')),
+      list.length > shown.length ? el('button', { class: 'm-more alone', onclick: () => { ui.logAll = true; S.paint(); } }, `Show all ${list.length}`) : ''];
   });
 }
 
@@ -1141,15 +1117,15 @@ async function viewCalendar() {
       for (const s of Object.keys(sum)) sum[s] += x[s] || 0;
       const say = [fmtDate(k), x.hrs ? h1(x.hrs) + ' hours' : '', x.nvd ? 'NVG' : '', x.sched ? 'scheduled' : '', x.missed ? 'not logged' : '', x.exp ? 'currency runs out' : ''].filter(Boolean).join(', ');
       cells.push(el('button', { class: 'm-day' + (k === sel ? ' sel' : '') + (k === today ? ' today' : '') + (x.exp ? ' exp' : ''), 'aria-label': say, 'aria-pressed': String(k === sel), onclick: () => { ui.calD = k; S.paint(); } },
-        el('span', {}, String(d.getDate())), x.hrs ? el('b', {}, '✈ ' + h1(x.hrs)) : '', el('i', {}, x.nvd ? el('u', { class: 'c-accent' }) : '', x.sched ? el('u', { class: 'c-blue' }) : '', x.missed ? el('u', { class: 'c-amber' }) : '')));
+        el('span', {}, String(d.getDate())), x.hrs ? el('b', {}, h1(x.hrs)) : '', el('i', {}, x.nvd ? el('u', { class: 'c-accent' }) : '', x.sched ? el('u', { class: 'c-blue' }) : '', x.missed ? el('u', { class: 'c-amber' }) : '')));
     }
     const step = (n, t, l) => el('button', { class: 'm-step', 'aria-label': l, onclick: () => { ui.calM = (ui.calM || 0) + n; S.paint(); } }, t);
     const items = (info[sel] || { items: [] }).items;
     return [el('div', { class: 'm-cal' }, el('div', { class: 'm-calh' }, step(-1, '‹', 'Previous month'), el('b', { 'aria-live': 'polite' }, `${FULL[m.getMonth()]} ${m.getFullYear()}`), step(1, '›', 'Next month')),
       el('div', { class: 'm-days' }, ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((t) => el('small', {}, t)), cells)),
-    el('div', { class: 'm-card m-pad' }, el('span', { class: 'm-k' }, 'THIS MONTH'), el('div', { class: 'm-stats' }, [['FLIGHTS', String(sum.n)], ['AIRCRAFT', h1(sum.air)], ['NVD', h1(sum.nvd)], ['SIM', h1(sum.sim)], ['SCHEDULED', String(sum.sched)]].map(([t, v]) => mirror.stat([t, v, 'text'])))),
+    mirror.tiles([['Flights', String(sum.n), 'text'], ['Aircraft hours', h1(sum.air), 'text'], ['NVD', h1(sum.nvd), 'text'], ['Simulator', h1(sum.sim), 'text'], ['Scheduled', String(sum.sched), 'text']]),
     el('p', { class: 'm-foot m-key' }, el('u', { class: 'c-accent' }), 'NVG / NVS flown ', el('u', { class: 'c-blue' }), 'Scheduled ', el('u', { class: 'c-amber' }), 'Not logged ', el('u', { class: 'c-red ringed' }), 'Currency runs out'),
-    el('h3', { class: 'm-h' }, fmtDate(sel)),
+    mirror.head(fmtDate(sel)),
     el('div', { class: 'm-card' }, items.length ? items.map(([t, u, h]) => mirror.row({ t, c: 'text', s: u ? [[u, 'dim']] : null, r: h ? [h1(h), 'text'] : null })) : el('div', { class: 'm-empty' }, 'Nothing on this day.')),
     el('p', { class: 'm-foot' }, 'Your duty days stay on your iPhone and aren\'t shown here.')];
   });
@@ -1161,8 +1137,8 @@ async function viewProfile(app) {
   const snap = await snapFile(`WebDash-${app}.json`);
   const list = snap && snap.pages && snap.pages.profile;
   S.paint = null;
-  setMain(el('section', { class: 'mirror' }, el('h1', { class: 'm-title' }, app === 'FB' ? 'Profile' : 'Profile and Settings'), snap ? madeLine(snap, app === 'FB' ? 'FlightBoard' : 'StandsBoard') : '',
-    list ? mirror.blocks(list) : '', browserCard()));
+  setMain(el('section', { class: 'mirror' }, pageHead(app === 'FB' ? 'Profile' : 'Profile and Settings', snap ? madeLine(snap, app === 'FB' ? 'FlightBoard' : 'StandsBoard') : ''),
+    list ? mirror.blocks(I.tidy(list)) : '', browserCard()));
 }
 
 // Planner: the app's filter (what to show, which crew) works on the lines it sent.
@@ -1174,27 +1150,79 @@ async function viewPlanner() {
   if (!snap.pages) return viewUnit();
   const show = ui.plan || 'all';
   const crew = ui.planCrew || '';
+  const name = I.caser(snap.people);
+  const list = I.planner(snap.pages.planner, snap.people, name);
   mirrorPage('Planner', snap, 'StandsBoard', [mirror.select('Show', Object.entries(PLAN).map(([k, v]) => [k, v[0]]), show, (v) => { ui.plan = v; renderApp(); }),
     mirror.select('Crew', CREW, crew, (v) => { ui.planCrew = v; renderApp(); }), searchBox('Name', () => ui.planQ, (v) => { ui.planQ = v; })], () => {
     const q = ui.planQ || '';
     const re = PLAN[show][1];
-    const keep = (r) => (!r.crew || ((!crew || r.crew === crew) && [r.t, ...(r.s || []).map((x) => x[0])].some((t) => re.test(t)))) && (!q || r.t.toLowerCase().includes(q.trim().toLowerCase()));
-    return mirror.blocks(snap.pages.planner, { key: 'plan', keep, filtering: show !== 'all' || !!crew || !!q });
-  });
+    const keep = (r) => (!r.crew || ((!crew || r.crew === crew) && (show === 'all' || [r.raw || r.t, ...(r.s || []).map((x) => x[0])].some((t) => re.test(t.toUpperCase()))))) && (!q || r.t.toLowerCase().includes(q.trim().toLowerCase()));
+    const mark = (r) => r.who + '|' + (r.crew || '');
+    const left = mirror.blocks(list, { key: 'plan', keep, filtering: show !== 'all' || !!crew || !!q, row: (r) => (r.who ? { page: true, picked: ui.person === mark(r), onclick: () => { ui.person = mark(r); S.paint(); showPane(); } } : {}) });
+    const [who, kind] = (ui.person || '').split('|');
+    const found = who ? (snap.people || []).filter((p) => I.shortName(p.name) === who) : [];
+    const pane = !who ? el('p', { class: 'm-pick' }, 'Pick someone on the left to see what they have open.')
+      : found.length === 1 ? personPage(found[0], name) : note(found.length ? `More than one person is listed as ${name(who)}. Open them from the Roster.` : 'Nothing more on file for this person.');
+    return el('div', { class: 'm-split2' + (who ? ' has' : '') }, left, el('aside', { class: 'm-pane', 'aria-label': 'Person' }, who ? backBtn('Planner') : '', pane));
+  }, 'split');
+}
+/** Phones show the person instead of the list, so start at the top; on a computer the pane sits beside it. */
+function showPane() { const p = $('.m-pane'); if (!p) return; p.scrollTop = 0; if (getComputedStyle(p).position !== 'sticky') window.scrollTo(0, 0); }
+const backBtn = (t) => el('button', { class: 'm-back', onclick: () => { ui.person = ''; S.paint(); } }, '‹ ' + t);
+
+/** One person, like the app's person page: what's left in the window, currency, then every requirement. Dates and status only. */
+function personPage(x, name) {
+  const noon = (d) => new Date(d + 'T12:00:00');
+  const out = [];
+  const all = x.all || [];
+  const apart = all.filter((i) => i.g === 'APART');
+  const annual = all.filter((i) => i.g !== 'APART');
+  const open = apart.filter((i) => i.lvl === 'due' || i.lvl === 'overdue');
+  const p = x.prog || {};
+  if (p.on && p.phaseStart && p.rl3By) {
+    const of = Math.max(1, Math.round((noon(p.rl3By) - noon(p.phaseStart)) / 86400000));
+    const n = -I.daysTo(noon(p.phaseStart)) + 1;
+    out.push({ k: 'big', c: n > of ? 'red' : 'amber', t: `RL${p.rl} to RL${p.rl - 1}`, v: String(n), u: `of ${of} days`, foot: `Due ${fmtDate(p.rl3By)}.` });
+  } else if (open.length) {
+    const n = I.daysTo(noon(open[0].due));
+    out.push({ k: 'big', c: n <= 14 ? 'red' : 'amber', t: `APART window ${n < 0 ? 'closed' : 'closes'} ${fmtDate(open[0].due)}`, v: String(open.length), u: open.length === 1 ? 'item left' : 'items left', foot: open.map((i) => i.t).join(', ') + '.' });
+  }
+  const top = [];
+  if (x.dnif) top.push({ t: 'DNIF', c: 'amber' });
+  if (x.short) top.push({ t: 'Short on hours', c: 'text', s: [[I.plain(x.short), 'amber']] });
+  if (x.overMissing && x.overMissing.length) top.push({ t: 'Not done last ATP year', c: 'text', s: [[x.overMissing.join(', '), 'red']] });
+  if (x.nn && x.nn.start) top.push({ t: 'No-notice window', c: 'text', s: [[`${fmtDate(x.nn.start)} to ${fmtDate(x.nn.end)}`, 'dim']], r: x.nn.missed ? ['Missed', 'red'] : null });
+  if (x.rr) top.push({ t: 'Records review', c: 'text', s: [[`${fmtDate(x.rr.start)} to ${fmtDate(x.rr.end)}`, 'dim']], r: x.rr.done ? ['Done', 'green'] : null });
+  if (x.cl != null) top.push({ t: 'Closeout checklist', c: 'text', r: x.cl ? ['Done', 'green'] : ['Open', 'amber'] });
+  if (top.length) out.push({ k: 'sec', t: '', rows: top });
+  if ((x.cur || []).length) out.push({ k: 'sec', t: 'Currency', rows: x.cur.map((c) => {
+    const t = c.t.replace(' Currency', '');
+    if (!c.due) return { t, c: 'text', r: ['None on file', 'red'] };
+    const n = I.daysTo(noon(c.due));
+    const span = c.last ? Math.max(1, Math.round((noon(c.due) - noon(c.last)) / 86400000)) : 60;
+    const col = n < 0 ? 'red' : n <= 15 ? 'amber' : 'green';
+    return { t, c: 'text', r: [n < 0 ? 'Not current' : I.days(n), col], bar: [Math.max(0, Math.min(1, n / span)), col], s: [[`${n < 0 ? 'Ran out' : 'Good through'} ${fmtDate(c.due)}`, 'dim']] };
+  }) });
+  const line = (i) => { const lvl = shownLvl(i); const done = lvl === 'done'; return { t: i.t, c: 'text', check: done ? 'green' : 'open', s: [[done ? 'Done ' + fmtDate(i.last) : (i.due ? 'Due by ' + fmtDate(i.due) : '') + (i.last ? ', last ' + fmtDate(i.last) : ''), lvl === 'overdue' ? 'red' : 'dim']] }; };
+  for (const [t, xs] of [['APART items', apart], ['Annual items', annual]]) if (xs.length) out.push({ k: 'sec', t, n: `${xs.filter((i) => shownLvl(i) === 'done').length} of ${xs.length}`, rows: xs.map(line) });
+  if (!all.length) out.push({ k: 'note', t: 'No requirements yet. Set a birth month in the app.', c: 'dim' });
+  const who = [x.rank, name(I.shortName(x.name))].filter(Boolean).join(' ');
+  const sub = [x.ac, (x.duties || []).join(' '), 'RL' + x.rl, x.bm ? 'born in ' + FULL_MON[x.bm - 1] : ''].filter(Boolean).join(', ');
+  return el('div', { class: 'm-person' }, el('h2', {}, who), el('p', { class: 'm-made' }, sub), mirror.blocks(out, { key: 'person' }));
 }
 
 async function viewNoNotice() {
   const snap = await sbSnap('No-Notice Evaluations');
   if (!snap) return;
   if (!snap.pages) return viewSBNN();
-  mirrorPage('No-Notice', snap, 'StandsBoard', null, () => mirror.blocks(snap.pages.nonotice, { key: 'nn', keep: (r) => !r.type || !ui.nnType || r.type === ui.nnType }));
+  mirrorPage('No-Notice Evaluations', snap, 'StandsBoard', null, () => mirror.blocks(I.noNotice(snap.pages.nonotice, I.caser(snap.people)), { key: 'nn', keep: (r) => !r.type || !ui.nnType || r.type === ui.nnType }));
 }
 
 async function viewCurrency() {
   const snap = await sbSnap('Currency');
   if (!snap) return;
   if (!snap.pages) return viewSBCur();
-  mirrorPage('Currency', snap, 'StandsBoard', [searchBox('Name', () => ui.curQ, (v) => { ui.curQ = v; })], () => mirror.blocks(snap.pages.currency, { key: 'cur', keep: (r) => has(r, ui.curQ), filtering: !!ui.curQ }));
+  mirrorPage('Currency', snap, 'StandsBoard', [searchBox('Name', () => ui.curQ, (v) => { ui.curQ = v; })], () => mirror.blocks(I.currency(snap.pages.currency, I.caser(snap.people)), { key: 'cur', keep: (r) => has(r, ui.curQ), filtering: !!ui.curQ }));
 }
 
 async function viewSlips() {
@@ -1202,34 +1230,32 @@ async function viewSlips() {
   if (!snap) return;
   if (!snap.pages) return viewSBSlips();
   const mine = ui.slips || 'mine';
-  mirrorPage('Gradeslips', snap, 'StandsBoard', [mirror.seg([['mine', 'My gradeslips'], ['all', 'All IPs (org)']], mine, (k) => { ui.slips = k; renderApp(); }),
-    searchBox('Crewmember or evaluation', () => ui.slipQ, (v) => { ui.slipQ = v; })], () => mirror.blocks(snap.pages.slips.map((b) => (b.k === 'sec' ? { ...b, t: `${b.t} · ${b.rows.filter((r) => (mine === 'all' || r.mine) && has(r, ui.slipQ)).length}` } : b)),
-    { key: 'slips', keep: (r) => (mine === 'all' || r.mine) && has(r, ui.slipQ) }));
+  mirrorPage('Gradeslips', snap, 'StandsBoard', [mirror.seg([['mine', 'Mine'], ['all', 'All IPs']], mine, (k) => { ui.slips = k; renderApp(); }),
+    searchBox('Crewmember or evaluation', () => ui.slipQ, (v) => { ui.slipQ = v; })], () => mirror.blocks(I.slips(snap.pages.slips, I.caser(snap.people)),
+    { key: 'slips', filtering: true, keep: (r) => (mine === 'all' || r.mine) && has(r, ui.slipQ) }));
 }
 
 // Roster: tap a name for every requirement (dates and status only).
-const LVL_COLOR = { overdue: 'red', due: 'amber', done: 'green' };
 async function viewRoster() {
   const snap = await sbSnap('Roster');
   if (!snap) return;
   if (!snap.pages) return viewSBRoster();
-  const byName = new Map((snap.people || []).map((x) => [x.name, x]));
-  const detail = (x) => {
-    const rows = (x.all || []).map((i) => {
-      const lvl = shownLvl(i);
-      return mirror.row({ t: i.t, c: 'text', s: [[i.g + (i.last ? ' · last ' + fmtDate(i.last) : ''), 'dim']], r: [LVL_TEXT[lvl] || i.lvl, LVL_COLOR[lvl] || 'dim'], rs: i.due ? 'by ' + fmtDate(i.due) : '' });
-    });
-    for (const c of x.cur || []) rows.unshift(mirror.row({ t: c.t, c: 'text', s: [[c.last ? 'Last ' + fmtDate(c.last) : 'None on file', 'dim']], r: [c.due ? fmtDate(c.due) : 'NONE', !c.due || new Date(c.due + 'T23:59:59') < new Date() ? 'red' : 'green'], rs: 'current through' }));
-    if (x.short) rows.unshift(mirror.row({ t: x.short, c: 'amber' }));
-    return el('div', { class: 'm-detail' }, rows.length ? rows : el('div', { class: 'm-empty' }, 'No requirements yet (set a birth month in the app).'));
-  };
-  mirrorPage('Roster', snap, 'StandsBoard', [mirror.select('Crew', CREW, ui.rosCrew || '', (v) => { ui.rosCrew = v; renderApp(); }),
-    mirror.select('Filter', [['', 'Everyone'], ['CLOSEOUT DUE', 'Closeout due'], ['SEMI', 'Sign 1st semi']], ui.rosF || '', (v) => { ui.rosF = v; renderApp(); }),
-    searchBox('Name or duty', () => ui.rosQ, (v) => { ui.rosQ = v; })], () => mirror.blocks(snap.pages.roster, {
-    key: 'ros', filtering: false,
-    keep: (r) => (!ui.rosCrew || r.crew === ui.rosCrew) && (!ui.rosF || (r.g || []).some((g) => g[0].includes(ui.rosF))) && has(r, ui.rosQ),
-    row: (r) => ({ onclick: () => { ui.rosOpen = ui.rosOpen === r.person ? '' : r.person; S.paint(); }, body: ui.rosOpen === r.person && byName.get(r.person) ? detail(byName.get(r.person)) : null }),
-  }));
+  const same = {};
+  for (const x of snap.people || []) (same[x.name] = same[x.name] || []).push(x);
+  const one = (n) => (same[n] && same[n].length === 1 ? same[n][0] : null);
+  const name = I.caser(snap.people);
+  const list = I.roster(snap.pages.roster, one, name);
+  const rows = list.flatMap((b) => (b.k === 'sec' ? b.rows : [])).filter((r) => !ui.rosCrew || r.crew === ui.rosCrew);
+  const show = ui.rosF || 'all';
+  mirrorPage('Roster', snap, 'StandsBoard', [searchBox('Search name or duty', () => ui.rosQ, (v) => { ui.rosQ = v; }),
+    mirror.seg([['all', `Everyone ${rows.length}`], ['act', `Needs action ${rows.filter((r) => r.act).length}`]], show, (v) => { ui.rosF = v; renderApp(); }),
+    mirror.select('Crew', CREW, ui.rosCrew || '', (v) => { ui.rosCrew = v; renderApp(); })], () => {
+    const p = ui.person && one(ui.person);
+    if (p) return el('div', { class: 'm-solo' }, backBtn('Roster'), personPage(p, name));
+    return mirror.blocks(list, { key: 'ros', filtering: false,
+      keep: (r) => (!ui.rosCrew || r.crew === ui.rosCrew) && (show === 'all' || r.act) && has(r, ui.rosQ),
+      row: (r) => (one(r.person) ? { page: true, onclick: () => { ui.person = r.person; S.paint(); window.scrollTo(0, 0); } } : {}) });
+  });
 }
 
 async function viewQualsSB() {
@@ -1241,23 +1267,26 @@ async function viewQualsSB() {
   const pick = defs.some((d) => d[0] === (ui.qPick || 'NVG')) ? ui.qPick || 'NVG' : 'ALL';
   const hasIt = ui.qHas !== 'no';
   const label = Object.fromEntries(defs);
+  const name = I.caser(snap.people);
   const people = rows.filter((r) => !ui.qCrew || r.crew === ui.qCrew);
-  const controls = [mirror.seg([['by', 'By qualification'], ['matrix', 'Matrix']], mode, (k) => { ui.qMode = k; renderApp(); }), mirror.select('Crew', [['', 'RCM and NRCM'], ['rated', 'RCM'], ['nrcm', 'NRCM']], ui.qCrew || '', (v) => { ui.qCrew = v; renderApp(); })];
+  const controls = [mirror.seg([['by', 'By qual'], ['matrix', 'Matrix']], mode, (k) => { ui.qMode = k; renderApp(); }), mirror.select('Crew', [['', 'RCM and NRCM'], ['rated', 'RCM'], ['nrcm', 'NRCM']], ui.qCrew || '', (v) => { ui.qCrew = v; renderApp(); })];
   if (mode === 'by') {
     controls.push(mirror.select('Qualification', [['ALL', 'All'], ...defs], pick, (v) => { ui.qPick = v; renderApp(); }));
     if (pick !== 'ALL') controls.push(mirror.seg([['yes', 'Has it'], ['no', 'Doesn\'t have it']], hasIt ? 'yes' : 'no', (k) => { ui.qHas = k; renderApp(); }));
   }
   mirrorPage('Qualifications', snap, 'StandsBoard', controls, () => {
-    if (mode === 'matrix') return mirror.grid({ name: `MATRIX · ${people.length} CREWMEMBERS`, cols: ['Crewmember', ...defs.map((d) => d[1])], rows: people.map((r) => [[r.n, 'tan'], ...defs.map(([k]) => (r.h[k] ? ['✓', r.h[k][0]] : [r.a.includes(k) ? '·' : '', 'dim']))]) });
+    if (mode === 'matrix') return mirror.grid({ name: 'Matrix', cols: ['Crewmember', ...defs.map((d) => d[1])], rows: people.map((r) => [[name(r.n), 'text'], ...defs.map(([k]) => (r.h[k] ? ['✓', r.h[k][0]] : [r.a.includes(k) ? '·' : '', 'dim']))]) });
     const list = pick === 'ALL' ? people : people.filter((r) => !!r.h[pick] === hasIt && (r.h[pick] || r.a.includes(pick)));
-    const head = pick === 'ALL' ? `ALL QUALIFICATIONS · ${people.length} CREWMEMBERS` : `${label[pick]} · ${hasIt ? 'HAS' : 'DOESN\'T HAVE'} · ${list.length} OF ${people.length}`;
-    return mirror.blocks([{ k: 'sec', t: head, empty: 'No one.', rows: list.map((r) => ({ t: r.n, c: 'tan',
-      g: Object.entries(r.h).sort((a, b) => (b[0] === pick) - (a[0] === pick)).map(([k, [c, thru]]) => [(c === 'dim' ? '' : '✓ ') + label[k].toUpperCase() + (c !== 'dim' && thru ? ' · THRU ' + thru : ''), c === 'dim' ? 'dim' : k === pick ? 'amber' : 'green']) })) }]);
+    const head = pick === 'ALL' ? 'All qualifications' : `${label[pick]}, ${hasIt ? 'has it' : 'doesn\'t have it'}`;
+    return mirror.blocks([{ k: 'sec', t: head, n: `${list.length} of ${people.length}`, empty: 'No one.', rows: list.map((r) => ({ t: name(r.n), c: 'text',
+      g: Object.entries(r.h).sort((a, b) => (b[0] === pick) - (a[0] === pick)).map(([k, [c, thru]]) => [label[k] + (c !== 'dim' && thru ? ', thru ' + I.plain(thru) : c === 'dim' ? ', expired' : ''), c === 'dim' ? 'dim' : k === pick ? 'amber' : 'text']) })) }]);
   });
 }
 
 // Org: a tile per unit, then its four pages.
 const ORG_TABS = [['summary', 'Unit Summary'], ['grid', 'Currency & Training'], ['acm', 'ACM Summary'], ['ready', 'Readiness']];
+// Unit names stay as typed; only the count moves to the right of the heading.
+const orgSecs = (list) => list.map((b) => { const m = b.k === 'sec' && /^(.*) · (\d+)$/.exec(b.t); return m ? { ...b, t: m[1], n: m[2] } : b; });
 async function viewOrg() {
   const snap = await sbSnap('Org');
   if (!snap) return;
@@ -1266,13 +1295,13 @@ async function viewOrg() {
   const org = list.find((o) => o.name === ui.org);
   if (!org) {
     return mirrorPage('Units', snap, 'StandsBoard', null, () => (list.length ? el('div', { class: 'm-orgs' }, list.map((o) => el('button', { class: 'm-card m-org', onclick: () => { ui.org = o.name; ui.orgTab = 'summary'; window.scrollTo(0, 0); renderApp(); } },
-      icon('org'), el('b', {}, o.name), el('span', { class: 'm-k' }, o.level.toUpperCase())))) : note('Join or create an org in StandsBoard to see it here.')));
+      icon('org'), el('b', {}, o.name), el('span', { class: 'm-k' }, o.level)))) : note('Join or create an org in StandsBoard to see it here.')));
   }
   const tab = ui.orgTab || 'summary';
   const controls = [el('button', { class: 'm-back', onclick: () => { ui.org = ''; renderApp(); } }, '‹ Units'), mirror.seg(ORG_TABS, tab, (k) => { ui.orgTab = k; renderApp(); })];
   if (tab === 'acm') controls.push(searchBox('Aircrew member', () => ui.acmQ, (v) => { ui.acmQ = v; }));
   mirrorPage(org.name, snap, 'StandsBoard', controls, () => {
-    if (tab === 'grid') return [el('p', { class: 'm-foot' }, 'Red = overdue, amber = due within 14 days or open. IN PROG = in RL progression, DNIF; neither is tracked. N/A = not required; — = not due yet.'), ...org.grid.map(mirror.grid)];
+    if (tab === 'grid') return [el('p', { class: 'm-foot' }, 'Red is overdue. Amber is open or due within 14 days. N/A is not required, and a dash is not due yet. People in progression or DNIF aren\'t tracked.'), ...org.grid.map(mirror.grid)];
     if (tab === 'ready') return org.ready.length ? org.ready.map(readyUnit) : note('No aircraft on the board yet.');
     if (tab === 'acm') {
       const open = (r) => {
@@ -1280,10 +1309,10 @@ async function viewOrg() {
         const row = g && g.rows.find((x) => x[0][0] === r.t);
         return row ? el('div', { class: 'm-detail' }, row.slice(1).map(([t, c], i) => mirror.row({ t: g.cols[i + 1], c: 'text', r: [t, c] }))) : null;
       };
-      return mirror.blocks(org.acm, { key: 'acm', keep: (r) => has(r, ui.acmQ), filtering: !!ui.acmQ, row: (r) => ({ onclick: () => { ui.acmOpen = ui.acmOpen === r.t ? '' : r.t; S.paint(); }, body: ui.acmOpen === r.t ? open(r) : null }) });
+      return mirror.blocks(orgSecs(org.acm), { key: 'acm', keep: (r) => has(r, ui.acmQ), filtering: !!ui.acmQ, row: (r) => ({ onclick: () => { ui.acmOpen = ui.acmOpen === r.t ? '' : r.t; S.paint(); }, body: ui.acmOpen === r.t ? open(r) : null }) });
     }
-    return mirror.blocks(org.summary, { key: 'sum' });
-  });
+    return mirror.blocks(orgSecs(org.summary), { key: 'sum' });
+  }, tab === 'grid' || tab === 'ready' ? 'wide' : '');
 }
 
 
@@ -1295,16 +1324,15 @@ async function sbSnap(title) {
   if (!p) return null;
   const snap = await snapFile('WebDash-SB.json');
   if (!snap) {
-    setMain(el('section', { class: 'card' }, el('h2', {}, title),
-      note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy.')));
+    setMain(el('section', { class: 'mirror' }, pageHead(title), el('div', { class: 'card' },
+      note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy.'))));
     return null;
   }
   if (snap.currencyOn === false && !S.sbCurOff) { S.sbCurOff = true; }
   return snap;
 }
 function sbCard(title, snap, ...kids) {
-  setMain(el('section', { class: 'card' }, el('h2', {}, title),
-    note(`Read-only copy from StandsBoard · ${fmtDate(snap.made)} ${fmtTime(snap.made)}`), ...kids));
+  setMain(el('section', { class: 'mirror wide' }, pageHead(title, madeLine(snap, 'StandsBoard')), el('div', { class: 'card' }, ...kids)));
 }
 function sbOld(title, snap, key) {
   if (snap.people && snap.people.length && snap.people[0][key] === undefined) {
@@ -1472,15 +1500,14 @@ function readyUnit(u) {
       el('span', {}, el('i', { class: BAND[s.band] }, s.total + ' hrs'), ' · ', el('i', { class: BAND[s.nvdBand] }, s.nvd + ' NVD')),
       s.loss ? el('span', { class: 'lvl-due' }, 'Leaving ' + fmtDate(s.loss)) : '')
     : el('div', { class: 'rd-seat empty' }, 'Open seat'));
-  const tiles = el('div', { class: 'tiles' }, [['Pilots', u.pilots], ['PCs', u.pcs], ['RL1', `${u.rl1} · ${pct(u.rl1, u.people)}`],
-    ['GT VI', `${u.gt6} · ${pct(u.gt6, u.people)}`], ['GT IX', `${u.gt9} · ${pct(u.gt9, u.people)}`], ['Crews ready', `${u.ready} of ${u.crews}`]]
-    .map(([t, v]) => el('div', { class: 'tile' }, el('b', {}, String(v)), el('span', {}, t))));
-  const proj = note('PCs projected: ' + u.proj.map((p) => (p.days ? `${p.days} days ${p.pcs}` : `now ${p.pcs}`)).join(' · '));
+  const tiles = mirror.tiles([['Pilots', u.pilots], ['PCs', u.pcs], [`RL1, ${pct(u.rl1, u.people)}`, u.rl1],
+    [`GT VI, ${pct(u.gt6, u.people)}`, u.gt6], [`GT IX, ${pct(u.gt9, u.people)}`, u.gt9], ['Crews ready', `${u.ready} of ${u.crews}`]].map(([t, v]) => [t, String(v), 'text']));
+  const proj = note('PCs projected: ' + u.proj.map((p) => (p.days ? `${p.pcs} in ${p.days} days` : `${p.pcs} now`)).join(', '));
   const rows = u.tails.map((t) => el('tr', {},
     el('td', {}, el('b', {}, t.tail || '—'), el('div', { class: (STATE[t.state] || ['', ''])[1] }, (STATE[t.state] || [t.state])[0])),
     ...t.seats.map((s) => el('td', {}, who(s)))));
-  const free = u.free.length ? el('div', {}, el('h3', {}, `Not on an aircraft (${u.free.length})`), el('div', { class: 'rd-free' }, u.free.map(who))) : '';
-  return el('section', { class: 'card' }, el('h2', {}, u.unit), tiles, proj,
+  const free = u.free.length ? el('section', { class: 'm-sec' }, mirror.head('Not on an aircraft', String(u.free.length)), el('div', { class: 'rd-free' }, u.free.map(who))) : '';
+  return el('section', { class: 'm-sec' }, mirror.head(u.unit), tiles, proj,
     u.tails.length ? sbTable(['Aircraft', 'Pilot', 'Pilot', 'Crew chief', 'Crew chief'], rows) : note('No aircraft on the board yet.'), free);
 }
 
@@ -1505,13 +1532,18 @@ async function viewSBAARs() {
   if (!snap) return;
   if (!snap.aars) return sbCard('After Action Reviews', snap, note('Update StandsBoard on your phone and open it once – newer versions send this tab to the dashboard.'));
   const clean = (t) => String(t).replace(/^\s*-\s*\[.?\]\s*/, '').trim();
-  sbCard('After Action Reviews', snap, snap.aars.length ? el('div', {}, snap.aars.map((a) => el('div', { class: 'card aar' },
-    el('b', {}, `${fmtDate(a.d)} · ${a.ac} ${a.tail}`), el('div', { class: 'note' }, `By ${a.author}${a.crew.length ? ' · Crew: ' + a.crew.join(', ') : ''}`),
-    (a.tasks || []).length ? el('div', { class: 'aar-tags' }, a.tasks.map((t) => el('span', { class: 'pl-chip' }, t))) : '',
-    a.summary ? el('p', { class: 'aar-sum' }, a.summary) : '',
-    (a.sustains || []).length ? el('div', {}, el('h4', {}, 'Sustain'), el('ul', {}, a.sustains.map((s) => el('li', {}, clean(s))))) : '',
-    (a.improves || []).length ? el('div', {}, el('h4', {}, 'Improve'), el('ul', {}, a.improves.map((i) => el('li', {},
-      el('b', {}, clean(i.issue)), i.discussion ? ' – ' + i.discussion : '', i.recommendation ? el('div', { class: 'note' }, 'Recommendation: ' + i.recommendation) : '')))) : ''))) : note('No AARs synced from FlightBoard yet.'));
+  const text = (a) => [a.author, ...a.crew, ...(a.tasks || []), a.summary, ...(a.sustains || []), ...(a.improves || []).map((x) => x.issue)].join(' ').toLowerCase();
+  mirrorPage('After Action Reviews', snap, 'StandsBoard', [searchBox('Search lessons, crew, task', () => ui.aarQ, (v) => { ui.aarQ = v; })], () => {
+    const q = (ui.aarQ || '').trim().toLowerCase();
+    const list = [...snap.aars].sort((a, b) => b.d.localeCompare(a.d)).filter((a) => !q || text(a).includes(q));
+    if (!list.length) return el('div', { class: 'm-card' }, el('div', { class: 'm-empty' }, q ? 'Nothing matches.' : 'No AARs yet. Crew send them from FlightBoard.'));
+    const months = new Map();
+    for (const a of list) { const k = `${FULL_MON[+a.d.slice(5, 7) - 1]} ${a.d.slice(0, 4)}`; if (!months.has(k)) months.set(k, []); months.get(k).push(a); }
+    return [...months].map(([t, xs]) => el('section', { class: 'm-sec' }, mirror.head(t, String(xs.length)), el('div', { class: 'm-card' }, xs.map((a) => el('div', { class: 'm-item m-aar' },
+      el('b', {}, (a.tasks || []).join(', ') || [a.ac, a.tail].filter(Boolean).join(' ')), el('p', { class: 'm-s c-dim' }, [a.author, ...a.crew].filter(Boolean).map(I.caser(snap.people)).join('; ') + '. ' + [a.ac, a.tail].filter(Boolean).join(' ') + ', ' + fmtDate(a.d)),
+      a.summary ? el('p', { class: 'aar-sum' }, a.summary) : '', (a.sustains || []).map((x) => el('p', {}, 'Keep: ' + clean(x))),
+      (a.improves || []).map((x) => el('p', { class: 'c-amber' }, 'Improve: ' + clean(x.issue), x.discussion ? el('span', { class: 'c-text' }, ' ' + x.discussion) : '', x.recommendation ? el('span', { class: 'c-dim' }, ' Recommendation: ' + x.recommendation) : '')))))));
+  });
 }
 
 async function viewSBHelp() {
@@ -1542,7 +1574,7 @@ setInterval(async () => {
 }, 60000);
 
 sb.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.run = (S.run || 0) + 1; S.uid = ''; S.starting = ''; $('#nav').replaceChildren(); S.cache = {}; S.rendered = false; S.shownTab = ''; delete document.body.dataset.app; showSignIn(); return; }
+  if (event === 'SIGNED_OUT' || !session) { clearInterval(S.poll); S.run = (S.run || 0) + 1; S.uid = ''; S.starting = ''; $('#nav').replaceChildren(); $('#bar').replaceChildren(); S.cache = {}; S.rendered = false; S.shownTab = ''; delete document.body.dataset.app; showSignIn(); return; }
   // Token refreshes and tab switches fire SIGNED_IN again: start only once per account.
   if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && S.starting !== session.user.id) {
     S.starting = session.user.id;

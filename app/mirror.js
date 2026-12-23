@@ -1,5 +1,5 @@
-// Mirrors the apps (Dec 22). Each app sends its pages as blocks – the same sections, rows, tags and colors it draws –
-// and this file draws them. View only. No math here: the apps do it.
+// Draws the apps' pages (Dec 22), in the iPad look since Dec 23. Each app sends its pages as blocks (sections, rows, tags
+// and colors); ipad.js lays them out like the iPad and this file draws them. View only.
 
 const NS = 'http://www.w3.org/2000/svg';
 const COLORS = new Set(['text', 'dim', 'accent', 'amber', 'red', 'green', 'blue', 'teal', 'purple', 'pink', 'tan']);
@@ -26,6 +26,12 @@ const ICONS = {
   doc: 'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6',
   org: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3',
   up: 'M12 16V5M8 9l4-4 4 4M5 19h14',
+  folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+  history: 'M3.5 12a8.5 8.5 0 108.5-8.5A9 9 0 005 6.5L3.5 8M3.5 3.5V8H8M12 7.5V12l3 2',
+  chat: 'M4 5h16v11H10l-4 4v-4H4zM8 9h8M8 12.5h5',
+  grid: 'M4.5 4.5h3v3h-3zM10.5 4.5h3v3h-3zM16.5 4.5h3v3h-3zM4.5 10.5h3v3h-3zM10.5 10.5h3v3h-3zM16.5 10.5h3v3h-3zM4.5 16.5h3v3h-3zM10.5 16.5h3v3h-3zM16.5 16.5h3v3h-3z',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L20 20',
   qr: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6',
 };
 
@@ -37,6 +43,19 @@ export function icon(name) {
   const p = document.createElementNS(NS, 'path');
   p.setAttribute('d', ICONS[name] || ICONS.doc);
   s.append(p);
+  return s;
+}
+
+/** A flat bar: rounded track, rounded fill. SVG, so it looks the same in every browser (the number is always in the text). */
+export function bar(v, cls) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('class', cls);
+  s.setAttribute('aria-hidden', 'true');
+  const r = document.createElementNS(NS, 'rect');
+  r.setAttribute('width', Math.max(0, Math.min(1, Number(v) || 0)) * 100 + '%');
+  r.setAttribute('height', '100%');
+  r.setAttribute('rx', '4');
+  s.append(r);
   return s;
 }
 
@@ -61,24 +80,29 @@ export function makeMirror({ el, note, redraw, ui }) {
     return s;
   }
 
-  const meter = ([v, color]) => el('meter', { class: 'm-bar ' + cx(color), min: '0', max: '1', value: String(v) });
+  const meter = ([v, color]) => bar(v, 'm-bar ' + cx(color));
 
-  /** One row. opts.onclick makes it a button; opts.body is shown under it when open. */
+  /** One row: title and value on a line, a bar under it, then small text. opts.onclick makes it a button; opts.body is shown under it when open. */
   function row(r, opts = {}) {
-    const right = r.r || r.rs ? el('div', { class: 'm-right' }, r.r ? el('b', { class: cx(r.r[1]) }, r.r[0]) : '', r.rs ? el('span', {}, r.rs) : '') : '';
-    const main = el('div', { class: 'm-main' },
-      el('div', { class: 'm-t ' + cx(r.c) }, r.t),
-      (r.s || []).map(([t, c]) => el('div', { class: 'm-s ' + cx(c) }, t)),
-      r.g && r.g.length ? el('div', { class: 'm-tags' }, r.g.map(tag)) : '',
-      r.bar ? meter(r.bar) : '');
-    const kids = [r.edge ? el('i', { class: 'm-edge ' + cx(r.edge) }) : '', r.ring ? ring(r.ring) : '',
-      r.check ? el('span', { class: 'm-check ' + (r.check === 'open' ? 'open' : cx(r.check)) }, r.check === 'open' ? '' : '✓') : '',
-      r.badge ? tag(r.badge) : '', main, right, r.dot ? el('i', { class: 'm-dot ' + cx(r.dot) }) : ''];
+    const value = r.r || r.rs ? el('div', { class: 'm-right' }, r.r ? el('b', { class: cx(r.r[1]) }, r.r[0]) : '', r.rs ? el('span', {}, r.rs) : '') : '';
+    const subs = (r.s || []).filter(([t]) => t).map(([t, c]) => el('div', { class: 'm-s ' + cx(c) }, t));
+    const title = el('div', { class: 'm-t ' + cx(r.c) }, r.t);
+    // A window row reads "closes …" first, then its bar, then what's left (the Planner); others go bar, then text.
+    const tags = r.g && r.g.length ? el('div', { class: 'm-tags' }, r.g.map(tag)) : '';
+    const early = r.bar && r.group != null ? subs.splice(0, 1) : [];
+    const main = r.bar
+      ? el('div', { class: 'm-main' }, el('div', { class: 'm-line' }, title, value), early, meter(r.bar), subs, tags)
+      : el('div', { class: 'm-main' }, title, subs, tags);
+    const kids = [r.ring ? ring(r.ring) : '', r.check ? el('span', { class: 'm-check ' + (r.check === 'open' ? 'open' : cx(r.check)) }, r.check === 'open' ? '' : '✓') : '',
+      r.badge ? tag(r.badge) : '', main, r.bar ? '' : value, r.dot ? el('i', { class: 'm-dot ' + cx(r.dot) }) : ''];
+    const cls = 'm-row' + (r.thin ? ' thin' : '') + (opts.picked ? ' picked' : '');
     const line = opts.onclick
-      ? el('button', { class: 'm-row tap', 'aria-expanded': String(!!opts.body), onclick: opts.onclick }, ...kids, el('span', { class: 'm-chev' }, opts.body ? '▾' : '›'))
-      : el('div', { class: 'm-row' }, ...kids);
+      ? el('button', { class: cls + ' tap', 'aria-expanded': opts.page ? null : String(!!opts.body), 'aria-pressed': opts.page ? String(!!opts.picked) : null, onclick: opts.onclick }, ...kids, chev(opts.body ? 'down' : 'right'))
+      : el('div', { class: cls }, ...kids);
     return el('div', { class: 'm-item' }, line, opts.body || '');
   }
+  const chev = (way) => el('span', { class: 'm-chev ' + way, 'aria-hidden': 'true' });
+  const head = (t, n, c) => (t ? el('div', { class: 'm-hd' }, el('h2', { class: 'm-h' + (c ? ' ' + cx(c) : '') }, t), n ? el('span', {}, n) : '') : '');
 
   function section(b, opts, key) {
     const rows = opts.keep ? b.rows.filter(opts.keep) : b.rows;
@@ -86,47 +110,56 @@ export function makeMirror({ el, note, redraw, ui }) {
     ui.open = ui.open || {};
     const open = !!ui.open[key];
     const flip = () => { ui.open[key] = !open; redraw(); };
-    const title = opts.filtering && rows.length !== b.rows.length ? b.t.replace(/ · \d+$/, '') + ` · ${rows.length}` : b.t;
-    const head = !b.t ? '' : b.fold
-      ? el('button', { class: 'm-h fold ' + cx(b.c || 'head'), 'aria-expanded': String(open), onclick: flip }, title, el('span', {}, open ? ' ▾' : ' ▸'))
-      : el('h3', { class: 'm-h' + (b.c ? ' ' + cx(b.c) : '') }, title);
-    if (b.fold && !open) return el('section', { class: 'm-sec' }, head);
+    const n = b.count || (b.n && rows.length !== b.rows.length) ? (rows.length ? String(rows.length) : '') : b.n;
+    if (b.fold) {   // starts closed: one row that opens, like "Past periods" in the app
+      return el('section', { class: 'm-sec' }, el('div', { class: 'm-card' },
+        el('button', { class: 'm-row tap', 'aria-expanded': String(open), onclick: flip }, el('div', { class: 'm-main' }, el('div', { class: 'm-t c-text' }, b.t)),
+          el('div', { class: 'm-right' }, el('b', { class: 'c-dim' }, n || String(rows.length))), chev(open ? 'down' : 'right')),
+        open ? rows.map((r) => row(r, opts.row ? opts.row(r) : {})) : ''), open && b.foot ? el('p', { class: 'm-foot' }, b.foot) : '');
+    }
     const lim = b.limit && !open && !opts.filtering ? b.limit : rows.length;
     const list = rows.slice(0, lim).map((r) => row(r, opts.row ? opts.row(r) : {}));
-    return el('section', { class: 'm-sec' }, head,
+    return el('section', { class: 'm-sec' }, head(b.t, n, b.c),
       el('div', { class: 'm-card' }, list.length ? list : el('div', { class: 'm-empty' }, b.empty || 'None.'),
-        rows.length > lim ? el('button', { class: 'm-more', onclick: flip }, `Show all ${rows.length} ▾`) : ''),
+        rows.length > lim ? el('button', { class: 'm-more', onclick: flip }, `Show all ${rows.length}`) : ''),
       b.foot ? el('p', { class: 'm-foot' }, b.foot) : '');
   }
 
-  const stat = ([t, v, c]) => el('div', { class: 'm-stat' }, el('span', {}, t), el('b', { class: cx(c) }, v));
+  /** The one thing that matters most on a page, on the accent color. */
+  const big = (b) => el('div', { class: 'm-hero bg-' + (COLORS.has(b.c) ? b.c : 'accent') }, el('div', { class: 'm-ht' }, b.t),
+    el('div', { class: 'm-big' + (/^[\d.,]+$/.test(b.v) ? '' : ' word') }, b.v, b.u ? el('small', {}, b.u) : ''), b.foot ? el('div', {}, b.foot) : '');
+  const tiles = (items, cols) => el('div', { class: 'm-tiles' + (cols ? ' x' + cols : '') }, items.map(([t, v, c]) => el('div', { class: 'm-tile' }, el('b', { class: cx(c) }, v), el('span', {}, t))));
 
-  function donut(b) {
-    const total = b.items.reduce((s, i) => s + i[1], 0);
-    if (!total) return el('section', { class: 'm-sec' }, el('h3', { class: 'm-h' }, b.t), el('div', { class: 'm-card' }, el('div', { class: 'm-empty' }, b.empty)));
-    const s = document.createElementNS(NS, 'svg');
-    s.setAttribute('viewBox', '0 0 140 140'); s.setAttribute('class', 'm-donut'); s.setAttribute('aria-hidden', 'true');
-    const c = 2 * Math.PI * 50;
-    let at = 0;
-    for (const i of b.items) {
-      const o = document.createElementNS(NS, 'circle');
-      const len = (i[1] / total) * c;
-      for (const [k, v] of Object.entries({ cx: 70, cy: 70, r: 50, fill: 'none', 'stroke-width': 26, 'stroke-dasharray': `${Math.max(len - 2, 0)} ${c}`, 'stroke-dashoffset': -at,
-        transform: 'rotate(-90 70 70)', class: 'arc ' + cx(i[2]) + (ui.nnType && ui.nnType !== i[0] ? ' off' : '') })) o.setAttribute(k, v);
-      at += len;
-      s.append(o);
-    }
-    return el('section', { class: 'm-sec' }, el('h3', { class: 'm-h' }, b.t), el('div', { class: 'm-card m-dwrap' }, s,
-      el('div', { class: 'm-dleg' }, b.items.map((i) => el('button', { class: 'm-row tap', 'aria-pressed': String(ui.nnType === i[0]), onclick: () => { ui.nnType = ui.nnType === i[0] ? '' : i[0]; redraw(); } },
-        el('i', { class: 'm-dot ' + cx(i[2]) }), el('div', { class: 'm-main' }, i[0]), el('span', { class: 'm-s c-dim' }, i[3]))))),
-    el('p', { class: 'm-foot' }, 'Pick a type to filter the Done list.'));
+  /** "Days left": names down the side, a column per currency. */
+  function daysTable(b, opts) {
+    const rows = opts.keep ? b.rows.filter((r) => opts.keep({ t: r.t, s: [[r.sub, 'dim']] })) : b.rows;
+    const right = (i) => (i ? 'num' : '');
+    return el('section', { class: 'm-sec' }, head(b.t, b.n), el('div', { class: 'm-card' }, el('table', { class: 'm-dtable' },
+      el('thead', {}, el('tr', {}, b.cols.map((c, i) => el('th', { scope: 'col', class: right(i) }, c)))),
+      el('tbody', {}, rows.map((r) => el('tr', {}, el('th', { scope: 'row' }, r.t, r.sub ? el('div', { class: 'm-s c-red' }, r.sub) : ''),
+        r.cells.map(([t, c, thin]) => el('td', { class: 'num ' + cx(c) + (thin || c === 'dim' ? ' thin' : '') }, t)))))),
+    rows.length ? '' : el('div', { class: 'm-empty' }, 'No one matches.')));
   }
+
+  /** No-notices by type; picking one filters Done. */
+  function types(b) {
+    const total = b.items.reduce((s, i) => s + i[1], 0);
+    if (!total) return '';
+    return el('section', { class: 'm-sec' }, head(b.t, b.n), el('div', { class: 'm-card' }, b.items.map((i) => {
+      const on = ui.nnType === i[0];
+      return row({ t: i[0], c: 'text', r: [i[3].replace(' · ', ', ').replace('pass', 'passed'), 'text'], bar: [i[1] / total, i[2]] },
+        { page: true, picked: on, onclick: () => { ui.nnType = on ? '' : i[0]; redraw(); } });
+    })), el('p', { class: 'm-foot' }, 'Pick a type to show only those under Done.'));
+  }
+  const goal = (b) => el('div', { class: 'm-card m-pad m-goal' }, el('div', { class: 'm-line' }, el('div', { class: 'm-big' }, b.v, el('small', {}, b.u)), el('b', { class: cx(b.r[1]) }, b.r[0])), meter(b.bar), el('p', { class: 'm-foot in' }, b.foot));
+
+  const stat = ([t, v, c]) => el('div', { class: 'm-stat' }, el('span', {}, t), el('b', { class: cx(c) }, v));
 
   function unitCard(u) {
     const kids = [el('div', { class: 'm-uhead' }, el('b', {}, u.name), el('span', {}, u.sub)), el('div', { class: 'm-stats' }, u.items.map(stat))];
     if (u.slope) {
       const [f, p] = u.slope;
-      kids.push(el('div', { class: 'm-uslope' }, el('span', {}, 'Glideslope · avg flown vs pace'), el('b', {}, `${f.toFixed(1)} / ${p.toFixed(1)}`)),
+      kids.push(el('div', { class: 'm-uslope' }, el('span', {}, 'Average hours flown vs pace'), el('b', {}, `${f.toFixed(1)} / ${p.toFixed(1)}`)),
         meter([Math.min(f / Math.max(p, 0.1), 1), f >= p ? 'green' : 'amber']));
     }
     return el('div', { class: 'm-card m-unit' }, ...kids);
@@ -135,14 +168,12 @@ export function makeMirror({ el, note, redraw, ui }) {
   function block(b, opts, n) {
     switch (b.k) {
       case 'note': return el('p', { class: 'm-foot ' + cx(b.c) }, b.t);
-      case 'legend': return el('div', { class: 'm-card m-legend' }, b.items.map(tag), el('span', { class: 'c-red' }, b.red));
-      case 'stats': return el('section', { class: 'm-sec' }, b.t ? el('h3', { class: 'm-h' }, b.t) : '',
-        el('div', { class: 'm-card m-pad' }, el('div', { class: 'm-stats' }, b.items.map(stat)), b.foot ? el('p', { class: 'm-foot in' }, b.foot) : ''));
-      case 'hero': return el('div', { class: 'm-card m-hero' }, el('span', { class: 'm-k' }, b.t), el('div', { class: 'm-big' }, b.v, el('small', {}, b.u)),
-        el('div', { class: 'm-stats' }, b.items.map(stat)), el('p', { class: 'm-foot in' }, b.foot));
-      case 'pigs': return el('section', { class: 'm-sec' }, el('h3', { class: 'm-h' }, b.t), el('div', { class: 'm-card m-pigs' },
-        b.items.map(([l, who, h]) => el('div', {}, el('span', { class: 'pig', 'aria-hidden': 'true' }, '🐷'), el('span', { class: 'm-k' }, l), el('b', {}, who), el('span', { class: 'm-s c-dim' }, h)))));
-      case 'donut': return donut(b);
+      case 'big': return big(b);
+      case 'tiles': return tiles(b.items, b.cols);
+      case 'stats': return tiles(b.items);
+      case 'goal': return goal(b);
+      case 'table': return daysTable(b, opts);
+      case 'types': return types(b);
       case 'units': return el('div', { class: 'm-units' }, b.items.map(unitCard));
       case 'sec': return section(b, opts, (opts.key || '') + '|' + n);
       default: return '';
@@ -154,7 +185,7 @@ export function makeMirror({ el, note, redraw, ui }) {
 
   /** Table with the header row and the name column locked, like the app's Currency & Training. */
   function grid(u) {
-    return el('section', { class: 'm-sec' }, el('h3', { class: 'm-h' }, u.name),
+    return el('section', { class: 'm-sec' }, head(u.name, u.rows.length ? String(u.rows.length) : ''),
       u.rows.length ? el('div', { class: 'm-grid', tabindex: '0', role: 'region', 'aria-label': u.name }, el('table', {},
         el('thead', {}, el('tr', {}, u.cols.map((c) => el('th', { scope: 'col' }, c)))),
         el('tbody', {}, u.rows.map((r) => el('tr', {}, r.map(([t, c], i) => el(i ? 'td' : 'th', { class: (c === 'red' || c === 'amber' ? 'bg-' + c + ' ' : '') + cx(c), scope: i ? null : 'row' }, t)))))))
@@ -170,5 +201,5 @@ export function makeMirror({ el, note, redraw, ui }) {
     return s;
   };
 
-  return { blocks, row, grid, seg, select, tag, stat };
+  return { blocks, row, grid, seg, select, tag, tiles, head, big };
 }
