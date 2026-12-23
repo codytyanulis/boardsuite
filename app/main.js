@@ -295,8 +295,8 @@ async function start(session) {
 // ---------- app ----------
 
 // The two apps, each with its own tabs in the app's order and names.
-const FB_TABS = [['mfd', 'MFD', 'plane'], ['calendar', 'Calendar', 'cal'], ['fighter', 'Fighter Management', 'alert'], ['status', 'Status', 'gauge'], ['log', 'Flights and Simulators', 'book'],
-  ['hours', 'Hours', 'bars'], ['recency', 'Recency', 'history'], ['quals', 'Qualifications', 'seal'], ['upload', 'Documents', 'folder'], ['fb-profile', 'Profile', 'person'], ['fb-help', 'Help', 'help']];
+const FB_TABS = [['mfd', 'MFD', 'plane'], ['calendar', 'Calendar', 'cal'], ['fighter', 'Fighter Management', 'alert'], ['status', 'Status', 'gauge'],
+  ['hours', 'Hours', 'bars'], ['log', 'Flights and Simulators', 'book'], ['recency', 'Recency', 'history'], ['quals', 'Qualifications', 'seal'], ['upload', 'Documents', 'folder'], ['fb-profile', 'Profile', 'person'], ['fb-help', 'Help', 'help']];
 const SB_TABS = [['unit', 'Planner', 'cal'], ['sb-roster', 'Roster', 'people'], ['sb-cur', 'Currency', 'history'], ['sb-slips', 'Gradeslips', 'check'], ['sb-prog', 'Progression', 'chart'],
   ['sb-nn', 'No-Notice Evaluations', 'bolt'], ['sb-wu', 'Write-ups', 'pencil'], ['sb-quals', 'Qualifications', 'seal'], ['upload-sb', 'Documents', 'folder'], ['sb-aar', 'After Action Reviews', 'chat'],
   ['sb-org', 'Org', 'org'], ['browser', 'Profile and Settings', 'person'], ['sb-help', 'Help', 'help']];
