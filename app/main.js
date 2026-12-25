@@ -1256,6 +1256,30 @@ async function viewQualsSB() {
   });
 }
 
+// Unit logo (StandsBoard "SBOrgLogo.png" side file on the org board; only an org admin's copy counts, like the apps).
+const orgLogos = {};
+function orgLogo(name) {
+  const b = orgs().find((o) => o.name === name && S.keys[o.id]);
+  if (!b) return null;
+  if (b.id in orgLogos) return orgLogos[b.id];
+  orgLogos[b.id] = null;
+  (async () => {
+    try {
+      const key = S.keys[b.id];
+      const path = await C.remotePath('x-', 'SBOrgLogo.png', key);
+      const row = (await bodies(b.id, [path]))[0];
+      if (!row || !row.data) return;
+      const { data: mem } = await sb.from('board_members').select('user_id,role').eq('board_id', b.id);
+      if (!(mem || []).some((m) => m.role === 'admin' && m.user_id === row.updated_by)) return;
+      const f = await C.open(row.data, key);
+      if (!f.data || !f.data.length) return;
+      orgLogos[b.id] = URL.createObjectURL(new Blob([f.data], { type: 'image/png' }));
+      if (S.paint) S.paint(); else renderApp();
+    } catch (_) { /* no logo */ }
+  })();
+  return null;
+}
+
 // Org: a tile per unit, then its four pages.
 const ORG_TABS = [['summary', 'Unit Summary'], ['grid', 'Currency & Training'], ['acm', 'ACM Summary'], ['ready', 'Readiness']];
 async function viewOrg() {
@@ -1266,7 +1290,7 @@ async function viewOrg() {
   const org = list.find((o) => o.name === ui.org);
   if (!org) {
     return mirrorPage('Units', snap, 'StandsBoard', null, () => (list.length ? el('div', { class: 'm-orgs' }, list.map((o) => el('button', { class: 'm-card m-org', onclick: () => { ui.org = o.name; ui.orgTab = 'summary'; window.scrollTo(0, 0); renderApp(); } },
-      icon('org'), el('b', {}, o.name), el('span', { class: 'm-k' }, o.level.toUpperCase())))) : note('Join or create an org in StandsBoard to see it here.')));
+      orgLogo(o.name) ? el('img', { class: 'm-logo', src: orgLogo(o.name), alt: '' }) : icon('org'), el('b', {}, o.name), el('span', { class: 'm-k' }, o.level.toUpperCase())))) : note('Join or create an org in StandsBoard to see it here.')));
   }
   const tab = ui.orgTab || 'summary';
   const controls = [el('button', { class: 'm-back', onclick: () => { ui.org = ''; renderApp(); } }, '‹ Units'), mirror.seg(ORG_TABS, tab, (k) => { ui.orgTab = k; renderApp(); })];
@@ -1282,7 +1306,8 @@ async function viewOrg() {
       };
       return mirror.blocks(org.acm, { key: 'acm', keep: (r) => has(r, ui.acmQ), filtering: !!ui.acmQ, row: (r) => ({ onclick: () => { ui.acmOpen = ui.acmOpen === r.t ? '' : r.t; S.paint(); }, body: ui.acmOpen === r.t ? open(r) : null }) });
     }
-    return mirror.blocks(org.summary, { key: 'sum' });
+    const logo = orgLogo(org.name);
+    return [logo ? el('img', { class: 'm-logo m-logo-big', src: logo, alt: org.name + ' logo' }) : null, ...[mirror.blocks(org.summary, { key: 'sum' })].flat()];
   });
 }
 
