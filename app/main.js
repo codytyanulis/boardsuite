@@ -5,8 +5,8 @@ import * as C from './crypto.js';
 import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
-import { makeMirror, icon, bar } from './mirror.js?v=25';
-import * as I from './ipad.js?v=25';
+import { makeMirror, icon, bar } from './mirror.js?v=26';
+import * as I from './ipad.js?v=26';
 
 const SUPABASE_URL = 'https://ietmngulhidenyzhjuqj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';

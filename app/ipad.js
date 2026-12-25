@@ -202,7 +202,9 @@ export function planner(blocks, people, name) {
       o.s.push([close ? 'In window, closes ' + showDate(close) : plain(what), 'dim']);
       if (tags.length) {
         o.bar = [done / tags.length, r.c];
-        o.s.push([`${done} of ${tags.length} done.` + (left.length ? ` Left: ${left.slice(0, 4).join(', ')}${left.length > 4 ? ` and ${left.length - 4} more` : ''}` : ''), 'dim']);
+        // Build 423 (app): "N of M done", then every requirement as a colored tag.
+        o.s.push([`${done} of ${tags.length} done`, 'dim']);
+        o.g = tags.map(([t, c]) => [plain(t), t.startsWith('✓') ? 'green' : c]);
       }
     } else o.s.push([plain(what), r.c]);
     for (const [t, c] of r.s || []) o.s.push([plain(t), c]);
@@ -223,7 +225,9 @@ export function planner(blocks, people, name) {
       const now = blocks.find((x) => x.k === 'sec' && /^[A-Z][a-z]+ \d{4}$/.test(x.t));
       v.CLOSING = [String(now ? now.rows.map(row).filter((r) => r.group === 0).length : 0), 'red'];
       const order = [['CLOSING', 'Closing'], ['IN WINDOW', 'In window'], ['TO SIGN', 'To sign'], ['CLOSEOUTS', 'Closeouts'], ['WRITE-UPS', 'Write-ups'], ['PROGRESSION', 'Progression']];
-      out.unshift({ k: 'tiles', cols: 3, items: order.filter(([k]) => v[k]).map(([k, t]) => [t, v[k][0].replace(/^0(\d)$/, '$1'), v[k][1]]) });
+      // Build 423 (app): one strip of six two-digit counters, then the color legend.
+      out.unshift({ k: 'strip', items: order.filter(([k]) => v[k]).map(([k, t]) => [t.toUpperCase(), String(v[k][0]).padStart(2, '0'), v[k][1]]),
+        legend: [['CLOSING · OVERDUE', 'red'], ['APART WINDOW', 'amber'], ['SIGN · CLOSEOUT', 'blue'], ['PROGRESSION · ✓ DONE', 'green']] });
       continue;
     }
     if (b.k !== 'sec') { out.push(b); continue; }

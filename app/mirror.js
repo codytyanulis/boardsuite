@@ -171,6 +171,8 @@ export function makeMirror({ el, note, redraw, ui }) {
       case 'big': return big(b);
       case 'tiles': return tiles(b.items, b.cols);
       case 'stats': return tiles(b.items);
+      case 'strip': return el('div', { class: 'm-stripwrap' }, el('div', { class: 'm-card m-strip' }, b.items.map(([t, v, c]) => el('div', { class: 'm-sc' }, el('b', { class: cx(c) }, v), el('span', {}, t)))),
+        b.legend ? el('div', { class: 'm-legend' }, b.legend.map(([t, c]) => el('span', {}, el('i', { class: cx(c) }, '●'), ' ' + t))) : '');
       case 'goal': return goal(b);
       case 'table': return daysTable(b, opts);
       case 'types': return types(b);

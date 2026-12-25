@@ -302,3 +302,8 @@ td.bg-red { background:color-mix(in srgb, var(--mred) 16%, transparent); } td.bg
 @media (prefers-reduced-motion:no-preference) { .tabs button, .apps button, .m-seg button { transition:background-color .15s, color .15s; } }
 
 .m-logo { width:64px; height:64px; object-fit:contain; } .m-logo-big { display:block; width:120px; height:120px; margin:4px auto 12px; }
+
+/* Planner counter strip and legend (StandsBoard build 423) */
+.m-stripwrap { margin-top:8px; } .m-strip { display:flex; padding:12px 6px; } .m-sc { flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.m-sc b { font-family:var(--mono, ui-monospace, "SF Mono", Menlo, monospace); font-size:26px; font-weight:600; line-height:1.1; } .m-sc span { font-size:11px; letter-spacing:.04em; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+.m-legend { display:flex; flex-wrap:wrap; gap:4px 14px; margin:8px 4px 0; font-size:12px; letter-spacing:.04em; color:var(--dim); } .m-legend i { font-style:normal; }
