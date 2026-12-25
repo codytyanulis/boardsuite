@@ -322,7 +322,7 @@ function renderApp() {
   const isAdmin = orgs().some((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
   const app = appOf(S.tab);
   document.body.dataset.app = app;
-  document.body.dataset.look = localStorage.getItem('fbLook') || 'green';
+  document.body.dataset.look = localStorage.getItem('fbLook') || 'white';
   const tile = (k, name, img, first) => el('button', { 'aria-pressed': String(app === k), onclick: () => {
     if (app === k) return;
     window.scrollTo(0, 0);
@@ -1139,7 +1139,7 @@ async function viewProfile(app) {
   const list = snap && snap.pages && snap.pages.profile;
   S.paint = null;
   setMain(el('section', { class: 'mirror' }, pageHead(app === 'FB' ? 'Profile' : 'Profile and Settings', snap ? madeLine(snap, app === 'FB' ? 'FlightBoard' : 'StandsBoard') : ''),
-    app === 'FB' ? el('div', { class: 'm-controls' }, mirror.select('Look', [['green', 'Green phosphor'], ['white', 'White phosphor'], ['classic', 'Classic']], localStorage.getItem('fbLook') || 'green',
+    app === 'FB' ? el('div', { class: 'm-controls' }, mirror.select('Look', [['green', 'Green phosphor'], ['white', 'White phosphor'], ['classic', 'Classic']], localStorage.getItem('fbLook') || 'white',
       (v) => { localStorage.setItem('fbLook', v); document.body.dataset.look = v; viewProfile('FB'); })) : '',
     list ? mirror.blocks(I.tidy(list)) : '', browserCard()));
 }
@@ -1303,7 +1303,7 @@ function orgLogo(name) {
       if (!(mem || []).some((m) => m.role === 'admin' && m.user_id === row.updated_by)) return;
       const f = await C.open(row.data, key);
       if (!f.data || !f.data.length) return;
-      orgLogos[b.id] = URL.createObjectURL(new Blob([f.data], { type: 'image/png' }));
+      orgLogos[b.id] = 'data:image/png;base64,' + C.b64(f.data);
       if (S.paint) S.paint(); else renderApp();
     } catch (_) { /* no logo */ }
   })();

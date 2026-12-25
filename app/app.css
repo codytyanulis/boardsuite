@@ -4,7 +4,7 @@
   --bg:#1e2216; --card:#313824; --hi:#454e33; --ink:#f1ecd9; --dim:#c0bea2; --accent:#ecbb63; --on:#231c08; --sep:rgba(241,236,217,.11); --badge:#ff9280;
   --amber:#ecbb63; --mred:#ff9280; --mgreen:#b3d083; --mblue:#a9c0ec; --teal:#93d3c8; --mpurple:#cbb4f2; --pink:#f7a3d2;
 }
-/* FlightBoard Look (Theme.swift, note 392): green phosphor (default), white phosphor, classic. Cards outlined in the phosphor looks. */
+/* FlightBoard Look (Theme.swift, note 392): white phosphor (default here, matches Cody's app), green phosphor, classic. Cards outlined in the phosphor looks. */
 body[data-app=fb] {
   --bg:#030a04; --card:#071408; --hi:#0f2a14; --ink:#d9ffe0; --dim:#7dbf89; --accent:#6cff8a; --on:#021006; --sep:#1c4a25; --badge:#ffc24a; --stroke:#2e7a3c;
   --amber:#ffc24a; --mred:#ff7a6b; --mgreen:#6cff8a; --mblue:#8cc4f5; --teal:#93d3c8; --mpurple:#c3aef5; --pink:#f7a3d2;
