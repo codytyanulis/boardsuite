@@ -4,10 +4,19 @@
   --bg:#1e2216; --card:#313824; --hi:#454e33; --ink:#f1ecd9; --dim:#c0bea2; --accent:#ecbb63; --on:#231c08; --sep:rgba(241,236,217,.11); --badge:#ff9280;
   --amber:#ecbb63; --mred:#ff9280; --mgreen:#b3d083; --mblue:#a9c0ec; --teal:#93d3c8; --mpurple:#cbb4f2; --pink:#f7a3d2;
 }
+/* FlightBoard Look (Theme.swift, note 392): green phosphor (default), white phosphor, classic. Cards outlined in the phosphor looks. */
 body[data-app=fb] {
-  --bg:#0a211e; --card:#143632; --hi:#1e4a44; --ink:#eaf6f0; --dim:#a5c6bb; --accent:#74e8b0; --on:#06231b; --sep:rgba(234,246,240,.11); --badge:#f3c25c;
-  --amber:#f3c25c; --mred:#ff8f73; --mgreen:#74e8b0; --mblue:#8cc4f5; --teal:#93d3c8; --mpurple:#c3aef5; --pink:#f7a3d2;
+  --bg:#030a04; --card:#071408; --hi:#0f2a14; --ink:#d9ffe0; --dim:#7dbf89; --accent:#6cff8a; --on:#021006; --sep:#1c4a25; --badge:#ffc24a; --stroke:#2e7a3c;
+  --amber:#ffc24a; --mred:#ff7a6b; --mgreen:#6cff8a; --mblue:#8cc4f5; --teal:#93d3c8; --mpurple:#c3aef5; --pink:#f7a3d2;
 }
+body[data-app=fb][data-look=white] {
+  --bg:#050808; --card:#0b1111; --hi:#172322; --ink:#f2fffd; --dim:#9db8b4; --accent:#74e8b0; --sep:#26332f; --stroke:#4e6b68; --mgreen:#74e8b0;
+}
+body[data-app=fb][data-look=classic] {
+  --bg:#0a211e; --card:#143632; --hi:#1e4a44; --ink:#eaf6f0; --dim:#a5c6bb; --accent:#74e8b0; --on:#06231b; --sep:rgba(234,246,240,.11); --badge:#f3c25c; --stroke:transparent;
+  --amber:#f3c25c; --mred:#ff8f73; --mgreen:#74e8b0;
+}
+body[data-app=fb] .m-card, body[data-app=fb] .card { border:1px solid var(--stroke); }
 /* names the rest of this file uses */
 :root, body[data-app] {
   --panel:var(--card); --raise:var(--hi); --line:var(--sep); --line2:var(--hi); --text:var(--ink); --faint:var(--dim); --tan:var(--ink); --gold:var(--accent); --gold-hi:var(--accent);
