@@ -117,7 +117,7 @@ footer .btn{background:var(--sky);color:var(--ink)}footer .btn:hover{background:
 
 <section class="app" id="standsboard"><div class="w">
 <div class="lead"><img src="/img/standsboard-256.png" alt=""><div><h2>StandsBoard is the whole unit.</h2><p>For instructor and standardization pilots. Upload the unit's CAFRS reports and see who is due, who is overdue and what needs a signature.</p></div></div>
-<div class="show"><div class="view"><div class="dev tel"><img id="sb-img" src="/img/home/sbp1.jpg" width="600" height="1304" alt=""></div><p class="note">Every name and flight shown on this page is made up.</p></div>
+<div class="show"><div class="view"><div class="dev tel"><img id="sb-img" src="/img/home/sbp1.jpg?v=2" width="600" height="1304" alt=""></div><p class="note">Every name and flight shown on this page is made up.</p></div>
 <div><div class="tabs" role="tablist" aria-label="StandsBoard screens" data-for="sb"></div>
 <p class="desc" aria-live="polite"></p>
 <p class="also">Also in the app: 4507 gradeslips from your unit's templates, write-ups, and after action reviews from crews.</p></div></div>
@@ -135,6 +135,6 @@ sb:[[1,'Planner','Who closes this month, who is in their window, and what needs 
 for(const el of document.querySelectorAll('.tabs')){const k=el.dataset.for,img=document.getElementById(k+'-img'),name=k=='fb'?'FlightBoard Log':'StandsBoard';
 el.innerHTML=T[k].map(([n,t,d],i)=>`<button role="tab" id="${k}-t${n}" aria-controls="${k}-img" aria-selected="${!i}" tabindex="${i?-1:0}"><b>${t}</b><span>${d}</span></button>`).join('');
 const b=[...el.children],desc=el.parentNode.querySelector('.desc');
-const pick=i=>{desc.textContent=T[k][i][2];b.forEach((x,j)=>{x.setAttribute('aria-selected',i==j);x.tabIndex=i==j?0:-1});img.src=`/img/home/${k=='sb'?'sbp':k}${T[k][i][0]}.jpg`;img.alt=`${name}: ${T[k][i][1]} screen. ${T[k][i][2]}`};
+const pick=i=>{desc.textContent=T[k][i][2];b.forEach((x,j)=>{x.setAttribute('aria-selected',i==j);x.tabIndex=i==j?0:-1});img.src=`/img/home/${k=='sb'?'sbp':k}${T[k][i][0]}.jpg?v=2`;img.alt=`${name}: ${T[k][i][1]} screen. ${T[k][i][2]}`};
 b.forEach((x,i)=>{x.onclick=()=>pick(i);x.onkeydown=e=>{const s={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();const j=(i+s+b.length)%b.length;pick(j);b[j].focus()}}});pick(0)}
 }</script></body></html>
