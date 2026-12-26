@@ -8,6 +8,8 @@ import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
 import * as I from './ipad.js?v=26';
 
+if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
+
 const SUPABASE_URL = 'https://ietmngulhidenyzhjuqj.supabase.co';
 const SUPABASE_KEY = 'sb_publishable__9topZ8tFu9eg5nd2h6TmQ_L8e6Ok9x';
 // Google OAuth *Web* client ID (Google Cloud > APIs & Services > Credentials). When set, the sign-in page
@@ -137,8 +139,9 @@ function showSignIn(msg = '') {
     email = emailIn.value.trim();
     status.textContent = 'Sending…';
     const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-    if (error) { status.textContent = error.message; return; }
-    status.textContent = 'Code sent to ' + email + '.';
+    // Same answer whether or not the email has an account.
+    if (error && (error.status === 429 || !error.status || error.status >= 500)) { status.textContent = error.status === 429 ? 'Too many tries. Wait a minute, then try again.' : 'Couldn\'t reach the server. Try again.'; return; }
+    status.textContent = 'If ' + email + ' has an account, a code is on its way.';
     codeForm.classList.remove('hidden');
     codeIn.focus();
   } }, emailIn, el('button', { type: 'submit' }, 'Email me a code'));
