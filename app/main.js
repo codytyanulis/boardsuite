@@ -192,6 +192,53 @@ async function renderGoogleButton(slot, status) {
   google.accounts.id.renderButton(box, { type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with', logo_alignment: 'left', width: Math.min(400, Math.max(200, slot.clientWidth || 320)) });
 }
 
+// ---------- two-factor (note 508) ----------
+
+/** The account has an authenticator and this sign-in hasn't typed a code yet. The server checks it too. */
+function needsCode(session) {
+  const on = (session.user.factors || []).some((f) => f.status === 'verified');
+  if (!on) return false;
+  try {
+    const p = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(p)).aal !== 'aal2';
+  } catch (_) { return true; }
+}
+
+function showCodeStep(session) {
+  const ids = session.user.factors.filter((f) => f.status === 'verified').map((f) => f.id);
+  const codeIn = el('input', { inputmode: 'numeric', placeholder: '6-digit code', 'aria-label': '6-digit code', autocomplete: 'one-time-code', maxlength: '7', required: true });
+  const status = el('p', { class: 'note', role: 'status' }, '');
+  const btn = el('button', { type: 'submit' }, 'Continue');
+  const form = el('form', { class: 'stack', onsubmit: async (e) => {
+    e.preventDefault();
+    const code = codeIn.value.replace(/\D/g, '');
+    if (code.length !== 6) { status.textContent = 'Type all 6 digits.'; return; }
+    btn.disabled = true;
+    status.textContent = 'Checking…';
+    let error = null;
+    for (const factorId of ids) {
+      ({ error } = await sb.auth.mfa.challengeAndVerify({ factorId, code }));
+      if (!error) break;
+    }
+    btn.disabled = false;
+    if (error) {
+      status.textContent = /invalid/i.test(error.message) ? 'That code didn\'t work. Codes change every 30 seconds, so try the newest one.' : error.message;
+      codeIn.value = '';
+      codeIn.focus();
+      return;
+    }
+    const { data } = await sb.auth.getSession();
+    if (data.session) start(data.session);
+  } }, codeIn, btn);
+  setMain(el('section', { class: 'card narrow' },
+    el('h2', {}, 'Enter your code'),
+    note('Open the app you set up two-factor with and type the 6-digit code for BoardsSuite.'),
+    form, status,
+    el('button', { class: 'secondary', onclick: () => sb.auth.signOut({ scope: 'local' }) }, 'Use a different account'),
+    note('Lost your authenticator? Use your backup, or open FlightBoard or StandsBoard, Help, Get help.')));
+  codeIn.focus();
+}
+
 // ---------- keys ----------
 
 async function loadBoards() {
@@ -201,6 +248,8 @@ async function loadBoards() {
   const { data: roles } = await sb.from('board_members').select('board_id,role').eq('user_id', S.uid);
   S.roles = {};
   for (const r of roles || []) S.roles[r.board_id] = r.role;
+  const { data: wait } = await sb.rpc('my_mfa_orgs');   // orgs that need two-factor from you first (note 508)
+  S.codeOrgs = new Set(Array.isArray(wait) ? wait : []);
 }
 
 async function postKeyAndUnwrap(force) {
@@ -208,6 +257,7 @@ async function postKeyAndUnwrap(force) {
   const kpath = `k-${S.UID}-${S.id.fp}`;
   S.keys = {};
   for (const b of S.boards) {
+    if (S.codeOrgs.has(b.id)) continue;
     const have = await filesLike(b.id, `w-${S.UID}-%`);
     if (force || !have.some((h) => h.path === wpath)) await put(b.id, wpath, S.id.pubB64);
     const k = await bodies(b.id, [kpath]);
@@ -218,7 +268,7 @@ async function postKeyAndUnwrap(force) {
 }
 
 function showWaiting() {
-  const missing = S.boards.filter((b) => !S.keys[b.id]).map((b) => (b.kind === 'personal' ? 'Personal' : b.name));
+  const missing = S.boards.filter((b) => !S.keys[b.id] && !S.codeOrgs.has(b.id)).map((b) => (b.kind === 'personal' ? 'Personal' : b.name));
   setMain(el('section', { class: 'card narrow' },
     el('h2', {}, 'Approve this browser'),
     note('On your iPhone or iPad, open FlightBoard or StandsBoard → Profile/Me → Account → Web dashboard – approve a browser. Approve only if the app shows this code:'),
@@ -270,6 +320,7 @@ async function start(session) {
   S.email = session.user.email || '';
   showWho(S.email);
   sb.from('profiles').select('display_name').eq('id', S.uid).maybeSingle().then(({ data }) => { if (data && data.display_name && !S.me) showWho(data.display_name); }, () => {});
+  if (needsCode(session)) { showCodeStep(session); return; }
   setMain(note('Loading…'));
   try {
     S.id = await C.identity(S.UID);
@@ -987,7 +1038,7 @@ function browserCard() {
   } }, 'Remove this browser and sign out');
   return el('section', { class: 'm-sec' }, mirror.head('This browser'), el('div', { class: 'm-card m-pad' },
     el('p', {}, 'Code: ', el('b', { class: 'mono' }, codeOf(S.id.fp))),
-    el('ul', {}, S.boards.map((b) => el('li', {}, (b.kind === 'personal' ? 'Personal' : b.name) + ' – ' + (S.keys[b.id] ? 'approved' : 'waiting for approval')))),
+    el('ul', {}, S.boards.map((b) => el('li', {}, (b.kind === 'personal' ? 'Personal' : b.name) + ' – ' + (S.codeOrgs.has(b.id) ? 'needs two-factor: set it up in the app' : S.keys[b.id] ? 'approved' : 'waiting for approval')))),
     note('Signed in as ' + S.email + '. The key stays in this browser only. Use Remove on a shared or government computer when you\'re done.'),
     remove));
 }
