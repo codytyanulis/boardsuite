@@ -1,4 +1,4 @@
-:root { --bg:#0b0c09; --panel:#13150f; --raise:#1b1e15; --line:#262a1d; --line2:#33382a; --ink:#f3f1e7; --text:#dedbcc; --dim:#9c9883; --faint:#77745f; --gold:#d6b45c; --gold-hi:#e6c876; color-scheme:dark; }
+:root { --bg:#0b0c09; --panel:#13150f; --raise:#1b1e15; --line:#262a1d; --line2:#33382a; --ink:#f3f1e7; --text:#dedbcc; --dim:#9c9883; --faint:#8f8b74; --gold:#d6b45c; --gold-hi:#e6c876; color-scheme:dark; }
 * { box-sizing:border-box; }
 body { margin:0; font:16px/1.6 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--text); background:var(--bg); -webkit-font-smoothing:antialiased; }
 a { color:var(--gold); } a:hover { color:var(--gold-hi); }
