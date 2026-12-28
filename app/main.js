@@ -160,6 +160,7 @@ function showSignIn(msg = '') {
     el('h2', {}, 'Sign in'),
     note('Use the same account as FlightBoard or StandsBoard. New accounts are made in the app.'),
     emailForm, codeForm, el('div', { class: 'or' }, 'or'), apple, googleSlot, status,
+    el('p', { class: 'note' }, 'By signing in you agree to the ', el('a', { href: '/terms', target: '_blank' }, 'Terms of Use'), ' and have read the ', el('a', { href: '/privacy', target: '_blank' }, 'Privacy Policy'), '.'),
     el('p', { class: 'warn' }, 'Government computers may block this site. Check with your S6/security office before using CAFRS reports on a commercial service, even encrypted.')));
 }
 
@@ -1521,8 +1522,15 @@ async function viewSBRoster() {
     const q = search.value.toLowerCase();
     const rows = [];
     for (const x of people.filter((p) => !q || sbName(p).toLowerCase().includes(q))) {
-      rows.push(el('tr', { class: 'clickable', onclick: () => { if (open.has(x.name)) open.delete(x.name); else open.add(x.name); draw(); } },
-        el('td', {}, (open.has(x.name) ? '▾ ' : '▸ ') + sbName(x)), el('td', {}, x.company), el('td', {}, x.ac), el('td', {}, 'RL' + x.rl),
+      // Note 524: the name is a real button, so the keyboard opens it too. Its click also reaches the row.
+      const flip = () => {
+        const back = document.activeElement?.dataset?.who === x.name;
+        if (open.has(x.name)) open.delete(x.name); else open.add(x.name);
+        draw();
+        if (back) [...out.querySelectorAll('button[data-who]')].find((b) => b.dataset.who === x.name)?.focus();
+      };
+      rows.push(el('tr', { class: 'clickable', onclick: flip },
+        el('td', {}, el('button', { type: 'button', class: 'link rowbtn', 'data-who': x.name, 'aria-expanded': String(open.has(x.name)) }, (open.has(x.name) ? '▾ ' : '▸ ') + sbName(x))), el('td', {}, x.company), el('td', {}, x.ac), el('td', {}, 'RL' + x.rl),
         el('td', {}, x.duties.join(' ')), el('td', {}, x.bm ? MON[x.bm] : ''), el('td', {}, dd(x.lastFlight)), el('td', {}, x.dnif ? 'DNIF' : '')));
       if (open.has(x.name)) rows.push(detail(x));
     }

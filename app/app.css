@@ -1,8 +1,8 @@
 /* BoardsSuite dashboard. Same look as the iPad apps (Dec 23): flat dark olive and amber for StandsBoard, dark pine and
    mint for FlightBoard, a sidebar with every page, sentence-case labels. Colors match SBTheme.swift and Theme.swift. */
 :root, body[data-app=sb] {
-  --bg:#1e2216; --card:#313824; --hi:#454e33; --ink:#f1ecd9; --dim:#c0bea2; --accent:#ecbb63; --on:#231c08; --sep:rgba(241,236,217,.11); --badge:#ff9280;
-  --amber:#ecbb63; --mred:#ff9280; --mgreen:#b3d083; --mblue:#a9c0ec; --teal:#93d3c8; --mpurple:#cbb4f2; --pink:#f7a3d2;
+  --bg:#1e2216; --card:#313824; --hi:#454e33; --ink:#f1ecd9; --dim:#c0bea2; --accent:#ecbb63; --on:#231c08; --sep:rgba(241,236,217,.11); --badge:#ffa494;
+  --amber:#ecbb63; --mred:#ffa494; --mgreen:#b3d083; --mblue:#a9c0ec; --teal:#93d3c8; --mpurple:#cbb4f2; --pink:#f7a3d2;
 }
 /* FlightBoard Look (Theme.swift, note 392): white phosphor (default here, matches Cody's app), green phosphor, classic. Cards outlined in the phosphor looks. */
 body[data-app=fb] {
@@ -195,7 +195,7 @@ th.num { text-align:right; }
 }
 
 /* 2.0.14 SB tabs */
-tr.clickable { cursor:pointer; } tr.clickable:hover td { background:var(--line2); }
+tr.clickable { cursor:pointer; } button.rowbtn { color:inherit; font:inherit; text-align:left; } tr.clickable:hover td { background:var(--line2); }
 .card .card { margin:10px 0; }
 .lvl-done { color:var(--green); }
 
