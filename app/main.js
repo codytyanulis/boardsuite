@@ -1379,10 +1379,14 @@ async function viewOrg() {
       orgLogo(o.name) ? el('img', { class: 'm-logo', src: orgLogo(o.name), alt: '' }) : icon('org'), el('b', {}, o.name), el('span', { class: 'm-k' }, o.level)))) : note('Join or create an org in StandsBoard to see it here.')));
   }
   const tab = ui.orgTab || 'summary';
-  const controls = [el('button', { class: 'm-back', onclick: () => { ui.org = ''; renderApp(); } }, '‹ Units'), mirror.seg(ORG_TABS, tab, (k) => { ui.orgTab = k; renderApp(); })];
+  // Battalions and above send Manning in place of Readiness (StandsBoard 2.1.0 build 464 and later).
+  const staffed = !!(org.manning && org.manning.length);
+  const tabs = staffed ? ORG_TABS.map((t) => (t[0] === 'ready' ? ['ready', 'Manning'] : t)) : ORG_TABS;
+  const controls = [el('button', { class: 'm-back', onclick: () => { ui.org = ''; renderApp(); } }, '‹ Units'), mirror.seg(tabs, tab, (k) => { ui.orgTab = k; renderApp(); })];
   if (tab === 'acm') controls.push(searchBox('Aircrew member', () => ui.acmQ, (v) => { ui.acmQ = v; }));
   mirrorPage(org.name, snap, 'StandsBoard', controls, () => {
     if (tab === 'grid') return [el('p', { class: 'm-foot' }, 'Red is overdue. Amber is open or due within 14 days. N/A is not required, and a dash is not due yet. People in progression or DNIF aren\'t tracked.'), ...org.grid.map(mirror.grid)];
+    if (tab === 'ready' && staffed) return mirror.blocks(orgSecs(org.manning), { key: 'manning' });
     if (tab === 'ready') return org.ready.length ? org.ready.map(readyUnit) : note('No aircraft on the board yet.');
     if (tab === 'acm') {
       const open = (r) => {
@@ -1394,7 +1398,7 @@ async function viewOrg() {
     }
     const logo = orgLogo(org.name);
     return [logo ? el('img', { class: 'm-logo m-logo-big', src: logo, alt: org.name + ' logo' }) : null, ...[mirror.blocks(orgSecs(org.summary), { key: 'sum' })].flat()];
-  }, tab === 'grid' || tab === 'ready' ? 'wide' : '');
+  }, tab === 'grid' || (tab === 'ready' && !staffed) ? 'wide' : '');
 }
 
 
