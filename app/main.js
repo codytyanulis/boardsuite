@@ -152,10 +152,10 @@ function showSignIn(msg = '') {
   } }, el('img', { src: 'google-g.svg', alt: '', width: '20', height: '20' }), el('span', {}, 'Sign in with Google'));
   const googleSlot = el('div', { class: 'gsi-slot' }, google);
   renderGoogleButton(googleSlot, status);
-  const apple = el('button', { class: 'secondary', onclick: async () => {
+  const apple = el('button', { type: 'button', class: 'gsi apple', onclick: async () => {
     const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: location.origin + location.pathname } });
     if (error) status.textContent = error.message;
-  } }, 'Sign in with Apple');
+  } }, el('img', { src: 'apple.svg', alt: '', width: '18', height: '18' }), el('span', {}, 'Sign in with Apple'));
   setMain(el('section', { class: 'card narrow' },
     el('h2', {}, 'Sign in'),
     note('Use the same account as FlightBoard or StandsBoard. New accounts are made in the app.'),
