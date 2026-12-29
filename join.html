@@ -20,8 +20,8 @@ main > img { width:96px; height:96px; border-radius:22px; } h1 { color:var(--ink
 <main>
   <img src="/img/flightboard-256.png" alt="">
   <h1>Get FlightBoard</h1>
-  <p id="get">FlightBoard isn't on the App Store yet. Ask the person who gave you this QR for a tester invite.</p>
-  <p id="store" hidden><a class="btn" href="https://apps.apple.com/app/id6834884335">Open in the App Store</a></p>
+  <p id="get">FlightBoard is in beta. You get it through TestFlight, Apple's free app for trying apps before they're on the App Store.</p>
+  <p><a class="btn" id="go" href="https://testflight.apple.com/join/NXSXkYGB">Get it on TestFlight</a></p>
   <div class="card">
     <h2>Then join your unit</h2>
     <ol>
@@ -34,13 +34,15 @@ main > img { width:96px; height:96px; border-radius:22px; } h1 { color:var(--ink
   </div>
 </main>
 <script>
-// Set to true once FlightBoard is live on the App Store: iPhones and iPads then go straight there.
+// Set to true once FlightBoard is live on the App Store: iPhones and iPads then go straight there. Until then the button opens the TestFlight public link.
 const LIVE = false;
 const code = (new URLSearchParams(location.search).get('j') || '').toUpperCase();
 if (/^ORG[A-Z0-9]{6}$/.test(code)) { const c = document.getElementById('code'); c.textContent = code; c.hidden = false; }
 if (LIVE) {
   document.getElementById('get').textContent = 'Your unit uses FlightBoard to keep flight logs in step.';
-  document.getElementById('store').hidden = false;
+  const go = document.getElementById('go');
+  go.href = 'https://apps.apple.com/app/id6834884335';
+  go.textContent = 'Open in the App Store';
   const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   if (apple) location.replace('https://apps.apple.com/app/id6834884335');
 }
