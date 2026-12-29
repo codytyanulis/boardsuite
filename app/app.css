@@ -179,12 +179,13 @@ th.num { text-align:right; }
 
 /* Join flier (note 278) – a white Letter page, printable */
 .fl-bar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin:10px 0 18px; }
-.flier { position:relative; overflow:hidden; width:100%; max-width:8.5in; aspect-ratio:8.5/11; margin:0 auto; background:#fff; color:#1d1f16; border-top:.28in solid #3e4622; border-radius:6px; padding:.5in .7in .4in; display:flex; flex-direction:column; align-items:center; text-align:center; font-family:-apple-system, "Helvetica Neue", Arial, sans-serif; container-type:inline-size; }
-.flier > * { position:relative; z-index:1; }
-.flier .fl-wm { position:absolute; z-index:0; left:50%; top:55%; width:95%; transform:translate(-50%,-50%); opacity:.13; pointer-events:none; }
-.fl-kick { margin-top:.15in; font-size:2cqw; letter-spacing:.22em; text-transform:uppercase; color:#7d8c45; font-weight:700; }
-.flier h1 { font-size:5.6cqw; margin:.1in 0 .04in; line-height:1.1; color:#1d1f16; }
-.fl-sub { font-size:2.4cqw; color:#555; margin:0; }
+.flier { container-type:inline-size; position:relative; overflow:hidden; width:100%; max-width:8.5in; aspect-ratio:8.5/11; margin:0 auto; background:#fff; color:#1d1f16; border-radius:6px; padding:0 .7in .4in; display:flex; flex-direction:column; align-items:center; text-align:center; }
+.fl-head { align-self:stretch; margin:0 -.7in; padding:.22in .47in; background:#3e4622; display:flex; align-items:center; gap:.3in; text-align:left; }
+.fl-logo { width:19%; aspect-ratio:1; object-fit:contain; flex:none; }
+.fl-logo.plate { background:#fff; border-radius:14px; padding:9px; }
+.fl-kick { margin-top:.15in; font-size:2cqw; letter-spacing:.22em; text-transform:uppercase; color:#e0c274; font-weight:700; }
+.flier h1 { font-size:4.6cqw; margin:.05in 0 .03in; line-height:1.15; color:#fff; }
+.fl-sub { font-size:2.4cqw; color:#e4e6d8; margin:0; }
 .fl-qr { margin:.3in 0 .15in; padding:.22in; background:#fff; border:3px solid #d6b45c; border-radius:22px; width:52%; }
 .fl-qr svg { display:block; width:100%; height:auto; }
 .fl-codel { font-size:1.6cqw; color:#777; text-transform:uppercase; letter-spacing:.15em; }
@@ -203,7 +204,6 @@ th.num { text-align:right; }
   body.printing > *:not(#print-root) { display:none !important; }
   body.printing #print-root { display:block !important; width:100%; }
   #print-root .flier { position:relative; width:7.5in; height:9.9in; max-width:none; aspect-ratio:auto; margin:0 auto; border-radius:0; overflow:hidden; page-break-inside:avoid; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
-  #print-root .flier .fl-wm { opacity:.09; }
 }
 
 /* 2.0.14 SB tabs */

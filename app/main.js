@@ -6,7 +6,7 @@ import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
-import * as I from './ipad.js?v=37';
+import * as I from './ipad.js?v=38';
 
 if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
 
@@ -979,6 +979,25 @@ function qrSVG(text) {
   return svg;
 }
 
+// Note 546: the org's own logo, on a white plate if it's dark; Board Suite's if it has none.
+async function flierLogo(src) {
+  const img = el('img', { class: 'fl-logo', src: src || 'flier-logo.png', alt: '' });
+  try {
+    await img.decode();
+    if (src) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 32;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 32, 32);
+      const px = g.getImageData(0, 0, 32, 32).data;
+      let light = 0, seen = 0;
+      for (let i = 0; i < px.length; i += 4) { light += (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) * px[i + 3] / 255; seen += px[i + 3]; }
+      if (seen && light / seen < 0.35) img.classList.add('plate');
+    }
+  } catch (_) { /* shown as is */ }
+  return img;
+}
+
 async function viewFlier() {
   const admin = orgs().filter((o) => S.roles[o.id] === 'admin' && S.keys[o.id]);
   if (!admin.length) { setMain(note('Only org admins can print the join flier.')); return; }
@@ -989,21 +1008,20 @@ async function viewFlier() {
     out.replaceChildren(note('Loading…'));
     const { data: code, error } = await sb.rpc('get_join_code', { p_board: org.id });
     if (error) { out.replaceChildren(note('Couldn\'t load the join code: ' + error.message, 'warn')); return; }
-    if (!code) { out.replaceChildren(note('Join code is off for ' + org.name + '. Turn it on in StandsBoard → Roster → org Join QR, then come back.', 'warn')); return; }
-    const shown = String(code).replace(/^ORG/, 'ORG ');
+    if (!code) { out.replaceChildren(note('Join code is off for ' + org.name + '. Turn it on in StandsBoard → Organization → Edit settings → Join code, then come back.', 'warn')); return; }
     const page = el('div', { class: 'flier' },
-      el('img', { class: 'fl-wm', src: 'flier-logo.png', alt: '' }),
-      el('div', { class: 'fl-kick' }, 'Join our unit on StandsBoard'),
-      el('h1', {}, org.name),
-      el('p', { class: 'fl-sub' }, 'Scan to link your FlightBoard log to the unit'),
-      el('div', { class: 'fl-qr' }, qrSVG('flightboard://join?j=' + code)),
+      el('div', { class: 'fl-head' }, await flierLogo(orgLogo(org.name)),
+        el('div', {}, el('div', { class: 'fl-kick' }, 'Join our unit on StandsBoard'),
+          el('h1', {}, org.name),
+          el('p', { class: 'fl-sub' }, 'Scan to link your FlightBoard log to the unit'))),
+      el('div', { class: 'fl-qr' }, qrSVG('https://boardssuite.com/join?j=' + code)),
       el('div', { class: 'fl-codel' }, 'Or enter code'),
-      el('div', { class: 'fl-code' }, shown),
+      el('div', { class: 'fl-code' }, code),
       el('ol', {},
-        el('li', {}, 'Open ', el('b', {}, 'FlightBoard'), ' or ', el('b', {}, 'StandsBoard'), ' and go to ', el('b', {}, 'Org'), '.'),
-        el('li', {}, 'Tap ', el('b', {}, 'Scan code'), ' and point at the QR, or type the code.'),
-        el('li', {}, 'Confirm your ', el('b', {}, 'full name'), ' and ', el('b', {}, 'birth month'), '.'),
-        el('li', {}, 'An admin accepts your request. A banner shows when you\'re in.')),
+        el('li', {}, 'No app yet? Scan with your camera to get ', el('b', {}, 'FlightBoard'), '. Sign in.'),
+        el('li', {}, 'Go to ', el('b', {}, 'Profile'), ', ', el('b', {}, 'Account and org'), ', ', el('b', {}, 'Join a company'), '.'),
+        el('li', {}, 'Tap ', el('b', {}, 'Scan join QR'), ' and point at this page, or type the code.'),
+        el('li', {}, 'Check the org name and tap ', el('b', {}, 'Send request'), '. An admin approves it.')),
       el('div', { class: 'fl-foot' },
         el('span', { class: 'fl-apps' }, el('img', { src: '/img/flightboard-64.png', alt: '' }), el('img', { src: '/img/standsboard-64.png', alt: '' }), 'Board Suite · boardssuite.com'),
         el('span', {}, 'No DoD ID needed · Printed ' + fmtDate(new Date()))));

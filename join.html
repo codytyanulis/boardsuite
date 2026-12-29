@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0c09">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Join your unit – BoardsSuite</title>
+<link rel="icon" href="/favicon.png">
+<link rel="stylesheet" href="/site.css?v=3">
+<style>
+body { display:block; } main { max-width:460px; margin:0 auto; padding:48px 24px; text-align:center; }
+main > img { width:96px; height:96px; border-radius:22px; } h1 { color:var(--ink); font-size:28px; line-height:1.2; margin:18px 0 8px; }
+.card { text-align:left; margin-top:24px; } .card h2 { margin-top:0; } ol { padding-left:20px; margin:0; } b { color:var(--ink); }
+.code { font:700 26px ui-monospace, Menlo, monospace; letter-spacing:.08em; color:var(--gold); text-align:center; margin:16px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/img/flightboard-256.png" alt="">
+  <h1>Get FlightBoard</h1>
+  <p id="get">FlightBoard isn't on the App Store yet. Ask the person who gave you this QR for a tester invite.</p>
+  <p id="store" hidden><a class="btn" href="https://apps.apple.com/app/id6834884335">Open in the App Store</a></p>
+  <div class="card">
+    <h2>Then join your unit</h2>
+    <ol>
+      <li>Open <b>FlightBoard</b> and sign in.</li>
+      <li>Go to <b>Profile</b>, <b>Account and org</b>, <b>Join a company</b>.</li>
+      <li>Tap <b>Scan join QR</b> and scan the same QR, or type the code.</li>
+      <li>Tap <b>Send request</b>. An admin approves it.</li>
+    </ol>
+    <p class="code" id="code" hidden></p>
+  </div>
+</main>
+<script>
+// Set to true once FlightBoard is live on the App Store: iPhones and iPads then go straight there.
+const LIVE = false;
+const code = (new URLSearchParams(location.search).get('j') || '').toUpperCase();
+if (/^ORG[A-Z0-9]{6}$/.test(code)) { const c = document.getElementById('code'); c.textContent = code; c.hidden = false; }
+if (LIVE) {
+  document.getElementById('get').textContent = 'Your unit uses FlightBoard to keep flight logs in step.';
+  document.getElementById('store').hidden = false;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (apple) location.replace('https://apps.apple.com/app/id6834884335');
+}
+</script>
+</body>
+</html>
