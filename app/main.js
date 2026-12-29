@@ -6,7 +6,7 @@ import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
-import * as I from './ipad.js?v=38';
+import * as I from './ipad.js?v=39';
 
 if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
 
@@ -1013,13 +1013,13 @@ async function viewFlier() {
       el('div', { class: 'fl-head' }, await flierLogo(orgLogo(org.name)),
         el('div', {}, el('div', { class: 'fl-kick' }, 'Join our unit on StandsBoard'),
           el('h1', {}, org.name),
-          el('p', { class: 'fl-sub' }, 'Scan to link your FlightBoard log to the unit'))),
+          el('p', { class: 'fl-sub' }, 'For FlightBoard and StandsBoard'))),
       el('div', { class: 'fl-qr' }, qrSVG('https://boardssuite.com/join?j=' + code)),
       el('div', { class: 'fl-codel' }, 'Or enter code'),
       el('div', { class: 'fl-code' }, code),
       el('ol', {},
-        el('li', {}, 'No app yet? Scan with your camera to get ', el('b', {}, 'FlightBoard'), '. Sign in.'),
-        el('li', {}, 'Go to ', el('b', {}, 'Profile'), ', ', el('b', {}, 'Account and org'), ', ', el('b', {}, 'Join a company'), '.'),
+        el('li', {}, 'No app yet? Scan with your camera to get it. Then sign in.'),
+        el('li', {}, 'In ', el('b', {}, 'FlightBoard'), ', go to Profile, Account and org.', el('br'), 'In ', el('b', {}, 'StandsBoard'), ', go to Organization, Add org.'),
         el('li', {}, 'Tap ', el('b', {}, 'Scan join QR'), ' and point at this page, or type the code.'),
         el('li', {}, 'Check the org name and tap ', el('b', {}, 'Send request'), '. An admin approves it.')),
       el('div', { class: 'fl-foot' },
