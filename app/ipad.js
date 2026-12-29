@@ -19,7 +19,8 @@ export function plain(s) {
     if (!/[A-Z]/.test(core)) return w;
     const lead = first;
     first = false;
-    if (KEEP.has(core) || core.includes('(')) return w;
+    if (KEEP.has(core) || core.startsWith('GT-') || core.includes('(')) return w;   // note 517: gunnery tables keep their capitals
+    if (core === 'REFR') return 'refresher';
     if (/^\d/.test(core)) return w.toLowerCase();
     if (MONTHS.includes(core)) return cap(w);
     if (/\d/.test(core)) return w;

@@ -6,7 +6,7 @@ import { readXLSX, writeXLSX, readCSV, writeCSV } from './xlsx.js';
 import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
-import * as I from './ipad.js?v=26';
+import * as I from './ipad.js?v=37';
 
 if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
 
