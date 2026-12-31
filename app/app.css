@@ -341,3 +341,12 @@ td.bg-red { background:color-mix(in srgb, var(--mred) 16%, transparent); } td.bg
 .slip .m-back { white-space:nowrap; flex:none; } .slip .sl-hour input, .slip .sl-hour select { background:var(--bg); border:1px solid var(--hi); border-radius:10px; padding:0 10px; }
 .sl-open { margin:0 0 10px; padding:10px 14px; background:var(--amber); color:#231c08; border-radius:12px; font-size:15px; font-weight:600; }
 .sl-open[hidden] { display:none; }
+
+/* Roster menu beside the page title (note 589) */
+.m-rosters { position:relative; margin-left:auto; align-self:center; }
+.m-roster { display:flex; align-items:center; gap:10px; background:var(--card); color:var(--ink); border-radius:12px; padding:8px 14px; min-height:44px; font-weight:600; text-align:left; } .m-roster .m-chev { border-color:var(--accent); margin:0 0 4px 2px; } .m-roster span { overflow-wrap:anywhere; }
+.m-pop { position:absolute; right:0; top:calc(100% + 6px); z-index:9; width:min(330px, calc(100vw - 32px)); background:var(--hi); border-radius:16px; overflow:hidden; box-shadow:0 12px 34px rgba(0,0,0,.45); } .m-pop[hidden] { display:none; }
+.m-pop button { display:flex; align-items:center; gap:12px; width:100%; background:none; color:var(--ink); border-radius:0; text-align:left; padding:10px 14px; min-height:56px; font-weight:600; } .m-pop button + button { border-top:1px solid var(--sep); } .m-pop button:hover { background:var(--sep); filter:none; } .m-pop button:focus-visible { outline-offset:-2px; }
+.m-pop span { flex:1; min-width:0; overflow-wrap:anywhere; } .m-pop small { display:block; font-size:13px; font-weight:400; color:var(--dim); } .m-pop b { color:var(--accent); }
+.m-head:has(.m-rosters) .m-made { flex-basis:100%; }
+@media (max-width:820px) { .m-rosters { margin-left:0; flex-basis:100%; margin-top:6px; } .m-pop { right:auto; left:0; } }

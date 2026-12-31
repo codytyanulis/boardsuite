@@ -116,6 +116,14 @@ async function putSide(bid, name, bytes) {
   await put(bid, await C.remotePath('x-', name, key), await C.seal(name, bytes, key));
 }
 
+/** One side file by its exact name. */
+async function sideOne(bid, name) {
+  const key = S.keys[bid];
+  if (!key) return null;
+  const r = (await bodies(bid, [await C.remotePath('x-', name, key)]))[0];
+  return r && r.data ? JSON.parse(new TextDecoder().decode((await C.open(r.data, key)).data)) : null;
+}
+
 async function sideJSON(bid, name) {
   const f = (await sideFiles(bid, name)).filter((x) => x.name === name).pop();
   return f ? JSON.parse(new TextDecoder().decode(f.data)) : null;
@@ -419,9 +427,72 @@ async function snapFile(name, fresh) {
   if (!fresh && S.cache[name]) return S.cache[name];
   const p = personal();
   const uid = S.uid;
-  const j = await sideJSON(p.id, name);
+  const j = await sideOne(p.id, name);
   if (uid === S.uid && j) S.cache[name] = j;
   return j;
+}
+
+// ---- Rosters (note 589): StandsBoard sends a copy of its pages for each roster; the menu beside the title picks one ----
+const ROSTER_TABS = new Set(['unit', 'sb-roster', 'sb-cur', 'sb-slips', 'sb-prog', 'sb-nn', 'sb-quals']);
+/** The rosters sent so far, newest first: [{name, title, at}]. Empty for an app before build 518. */
+async function rosterList(fresh) {
+  if (S.cache.rosters && !fresh) return S.cache.rosters;
+  const p = personal();
+  const key = S.keys[p.id];
+  const uid = S.uid;
+  const all = [...orgs().map((o) => ({ name: `WebDash-SB-${o.id.toUpperCase()}.json`, title: o.name, org: true })),
+    ...['iPhone', 'iPad'].map((d) => ({ name: `WebDash-SB-own-${d}.json`, title: d + ' only' }))];
+  for (const r of all) r.path = await C.remotePath('x-', r.name, key);
+  const { data, error } = await sb.from('board_files').select('path,updated_at').eq('board_id', p.id).in('path', all.map((r) => r.path));
+  if (error) throw error;
+  const at = Object.fromEntries((data || []).map((r) => [r.path, r.updated_at]));
+  const list = all.filter((r) => at[r.path]).map((r) => ({ ...r, at: at[r.path] })).sort((a, b) => b.at.localeCompare(a.at));
+  if (uid === S.uid) S.cache.rosters = list;
+  return list;
+}
+/** The copy the StandsBoard pages use: the roster picked on this computer, else the newest. */
+async function sbFile() {
+  let list = [];
+  try { list = await rosterList(); } catch (_) { list = S.cache.rosters || []; }
+  const want = localStorage.getItem('sbRoster-' + S.uid);
+  const r = list.find((x) => x.name === want) || list[0];
+  return r ? r.name : 'WebDash-SB.json';
+}
+const sbCopy = async () => snapFile(await sbFile());
+
+function rosterMenu(snap) {
+  const list = S.cache.rosters || [];
+  const now = list.find((r) => S.cache[r.name] === snap);
+  if (!now || !ROSTER_TABS.has(S.tab)) return '';
+  const box = el('div', { class: 'm-pop', hidden: true, role: 'group', 'aria-label': 'Rosters' });
+  const btn = el('button', { class: 'm-roster', 'aria-expanded': 'false', 'aria-label': 'Roster: ' + now.title }, icon('people'), el('span', {}, now.title), el('i', { class: 'm-chev down' }));
+  const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('click', away); document.removeEventListener('keydown', esc); };
+  const away = (e) => { if (!wrap.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { close(); btn.focus(); } };
+  const sub = (r) => { const s = S.cache[r.name]; return [r.org ? 'Org roster' : 'Not in an org', s && s.count != null ? s.count + (s.count === 1 ? ' person' : ' people') : '', 'sent ' + fmtDate(r.at)].filter(Boolean).join(', '); };
+  const fill = () => box.replaceChildren(...list.map((r) => el('button', { 'aria-pressed': String(r === now), onclick: () => pick(r) },
+    el('span', {}, r.title, el('small', {}, sub(r))), r === now ? el('b', { 'aria-hidden': 'true' }, '✓') : '')));
+  const pick = (r) => {
+    close();
+    if (r === now) return;
+    try { localStorage.setItem('sbRoster-' + S.uid, r.name); } catch (_) { /* private window: for this visit only */ }
+    ui.person = ''; ui.qPick = '';
+    renderApp();
+  };
+  btn.onclick = async () => {
+    if (!box.hidden) return close();
+    fill();
+    box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    document.addEventListener('click', away);
+    document.addEventListener('keydown', esc);
+    await Promise.all(list.map((r) => snapFile(r.name).catch(() => null)));   // the counts, and a quick switch
+    const at = [...box.children].indexOf(document.activeElement);
+    fill();
+    if (at >= 0) box.children[at].focus();
+  };
+  const wrap = el('div', { class: 'm-rosters' }, btn, box);
+  return wrap;
 }
 
 function needPersonal() {
@@ -597,7 +668,7 @@ async function viewQuals() {
 async function viewUnit() {
   const p = needPersonal();
   if (!p) return;
-  const snap = await snapFile('WebDash-SB.json');
+  const snap = await sbCopy();
   if (!snap) {
     setMain(el('section', { class: 'card' }, el('h2', {}, 'Planner'),
       note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy of your roster status.')));
@@ -801,7 +872,7 @@ async function viewSBDocs() {
   const p = needPersonal();
   if (!p) return;
   let snap = null;
-  try { snap = await snapFile('WebDash-SB.json'); } catch (_) { /* none yet */ }
+  try { snap = await sbCopy(); } catch (_) { /* none yet */ }
   const msg = el('p', { class: 'note' });
   const card = el('div', { class: 'card' },
     note('PowerPoint (.pptx): people in progression with the date they must reach the next RL, and APART windows grouped like the Planner. Same rows as StandsBoard → Documents → Export. Names, RL and dates only.'));
@@ -1068,7 +1139,7 @@ function browserCard() {
 
 // ---- Pages drawn like the apps (Dec 22) ----
 
-const madeLine = (snap, app) => el('p', { class: 'm-made' }, `View only, from ${app} ${fmtDate(snap.made)} ${fmtTime(snap.made)}`);
+const madeLine = (snap, app) => [app === 'StandsBoard' ? rosterMenu(snap) : '', el('p', { class: 'm-made' }, `View only, from ${app} ${fmtDate(snap.made)} ${fmtTime(snap.made)}`)];
 const pageHead = (title, made) => el('header', { class: 'm-head' }, el('h1', { class: 'm-title' }, title), made || '');
 
 /** Title, controls that stay put, and content redrawn in place by S.paint. */
@@ -1212,7 +1283,7 @@ async function viewCalendar() {
 async function viewProfile(app) {
   const p = needPersonal();
   if (!p) return;
-  const snap = await snapFile(`WebDash-${app}.json`);
+  const snap = app === 'FB' ? await snapFile('WebDash-FB.json') : await sbCopy();
   const list = snap && snap.pages && snap.pages.profile;
   S.paint = null;
   setMain(el('section', { class: 'mirror' }, pageHead(app === 'FB' ? 'Profile' : 'Profile and Settings', snap ? madeLine(snap, app === 'FB' ? 'FlightBoard' : 'StandsBoard') : ''),
@@ -1439,13 +1510,19 @@ async function viewRoster() {
   if (!snap) return;
   if (!snap.pages) return viewSBRoster();
   const same = {};
-  for (const x of snap.people || []) (same[x.name] = same[x.name] || []).push(x);
+  const whole = !!snap.pages.rosterAll;   // someone on it isn't in the working set
+  const every = whole && !!ui.rosAll;
+  const known = every ? [...(snap.people || []), ...(snap.others || [])] : snap.people || [];
+  for (const x of known) (same[x.name] = same[x.name] || []).push(x);
   const one = (n) => (same[n] && same[n].length === 1 ? same[n][0] : null);
-  const name = I.caser(snap.people);
-  const list = I.roster(snap.pages.roster, one, name);
+  const name = I.caser(known);
+  const list = I.roster(every ? snap.pages.rosterAll : snap.pages.roster, one, name);
+  const off = new Set(every ? (snap.others || []).map((x) => x.name) : []);
+  if (every) for (const b of list) if (b.k === 'sec') b.rows = b.rows.map((r) => (off.has(r.person) ? { ...r, c: 'dim' } : r));
   const rows = list.flatMap((b) => (b.k === 'sec' ? b.rows : [])).filter((r) => !ui.rosCrew || r.crew === ui.rosCrew);
   const show = ui.rosF || 'all';
   mirrorPage('Roster', snap, 'StandsBoard', [searchBox('Search name or duty', () => ui.rosQ, (v) => { ui.rosQ = v; }),
+    ...(whole ? [mirror.seg([['set', `Working set ${snap.people.length}`], ['all', `ATP rosters ${snap.count}`]], every ? 'all' : 'set', (v) => { ui.rosAll = v === 'all'; ui.person = ''; renderApp(); })] : []),
     mirror.seg([['all', `Everyone ${rows.length}`], ['act', `Needs action ${rows.filter((r) => r.act).length}`]], show, (v) => { ui.rosF = v; renderApp(); }),
     mirror.select('Crew', CREW, ui.rosCrew || '', (v) => { ui.rosCrew = v; renderApp(); })], () => {
     const p = ui.person && one(ui.person);
@@ -1549,7 +1626,7 @@ async function viewOrg() {
 async function sbSnap(title) {
   const p = needPersonal();
   if (!p) return null;
-  const snap = await snapFile('WebDash-SB.json');
+  const snap = await sbCopy();
   if (!snap) {
     setMain(el('section', { class: 'mirror' }, pageHead(title), el('div', { class: 'card' },
       note('Nothing here yet. Open StandsBoard (signed in) after approving this browser – it sends a read-only copy.'))));
@@ -1797,13 +1874,16 @@ async function viewSBHelp() {
 const STILL_TABS = new Set(['upload', 'upload-sb', 'push', 'flier', 'mfd']);
 setInterval(async () => {
   if (!S.rendered || !S.uid || document.hidden || ui.slip || STILL_TABS.has(S.tab) || S.shownTab !== S.tab || !personal() || !S.keys[personal().id]) return;
-  const name = appOf(S.tab) === 'fb' ? 'WebDash-FB.json' : 'WebDash-SB.json';
-  const was = S.cache[name];
+  const fb = appOf(S.tab) === 'fb';
   const tab = S.tab;
   try {
+    const had = (S.cache.rosters || []).length;
+    if (!fb) await rosterList(true);
+    const name = fb ? 'WebDash-FB.json' : await sbFile();
+    const was = S.cache[name];
     const now = await snapFile(name, true);
     const typing = document.activeElement && document.activeElement.matches('main input, main select');
-    if (now && (!was || was.made !== now.made) && S.tab === tab && !typing) renderApp();
+    if (now && (!was || was.made !== now.made || (!fb && had !== S.cache.rosters.length)) && S.tab === tab && !typing && !$('.m-pop:not([hidden])')) renderApp();
   } catch (_) { /* offline: keep what's shown */ }
 }, 60000);
 
