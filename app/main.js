@@ -7,7 +7,7 @@ import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
 import * as I from './ipad.js?v=38';
-import * as Slip from './slip.js?v=1';
+import * as Slip from './slip.js?v=2';
 
 if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
 
@@ -1312,6 +1312,7 @@ function leaveSlip() {
   const e = ui.slip;
   if (e && e.dirty && !confirm('Leave without saving? What you typed in this gradeslip is lost.')) return false;
   ui.slip = null;
+  if (e) stopWatch(e);
   return true;
 }
 window.addEventListener('beforeunload', (e) => { if (ui.slip && ui.slip.dirty) e.preventDefault(); });
@@ -1326,6 +1327,43 @@ async function loadSlips(fresh) {
   return out;
 }
 
+// Note 588: tells the org's other IPs this gradeslip is open here, and shows when one of them has it open.
+const slipOrg = (e) => orgs().find((o) => o.id.toUpperCase() === String(e.orig.org || '').toUpperCase() && S.keys[o.id]);
+async function watchSlip(e) {
+  const o = slipOrg(e);
+  if (!o || e.watch) return;
+  const key = S.keys[o.id], uid = S.UID;
+  let n = 0;
+  const tick = async () => {
+    if (ui.slip !== e || S.UID !== uid) { clearInterval(e.watch); return; }
+    try { if (n++ % 3 === 0) await (e.posting = putSide(o.id, Slip.openFile(uid), new TextEncoder().encode(JSON.stringify(Slip.openNote(uid, S.me || e.orig.ownerName, e.orig.id))))); } catch (_) { n = 0; /* offline, or this org doesn't take files from me */ }
+    try {
+      const { data, error } = await sb.from('board_members').select('user_id').eq('board_id', o.id);
+      if (error) throw error;
+      const who = new Map();
+      for (const m of data || []) if (m.user_id !== S.uid) who.set(await C.remotePath('x-', Slip.openFile(m.user_id), key), m.user_id);
+      const notes = [];
+      for (const r of await bodies(o.id, [...who.keys()])) {
+        const u = who.get(r.path);
+        if (r.updated_by !== u) continue;
+        try { const x = JSON.parse(new TextDecoder().decode((await C.open(r.data, key)).data)); if (x.by === u.toUpperCase()) notes.push(x); } catch (_) { /* not readable */ }
+      }
+      e.others = Slip.othersOpen(notes, uid, e.orig.id);
+      if (ui.slip === e && e.showOpen) e.showOpen();
+    } catch (_) { /* offline: keep what's shown */ }
+  };
+  e.watch = setInterval(tick, 15000);
+  tick();
+}
+async function stopWatch(e) {
+  clearInterval(e.watch);
+  const o = slipOrg(e);
+  if (!o || !e.watch) return;
+  const key = S.keys[o.id], name = Slip.openFile(S.UID);
+  try { await e.posting; } catch (_) { /* never sent */ }
+  if (!ui.slip) await del(o.id, await C.remotePath('x-', name, key));
+}
+
 const slipTime = (d) => `${fmtDate(d)} ${fmtTime(d)}`;
 
 function slipList(list, q) {
@@ -1333,6 +1371,7 @@ function slipList(list, q) {
   return rows.length ? mirror.blocks([{ k: 'sec', t: 'Not finished', rows, count: true }], { key: 'mydrafts', row: (r) => ({ page: true, onclick: async () => {
     ui.slip = Slip.openSlip({ path: r.x.path, name: r.x.name, data: new TextEncoder().encode(JSON.stringify(r.x.orig)) });
     drawSlip(); window.scrollTo(0, 0);
+    watchSlip(ui.slip);
     // The list can be a few minutes old: start from the newest copy.
     const e = ui.slip;
     const now = await slipNow(e).catch(() => undefined);

@@ -51,6 +51,18 @@ export function nextVersion(draft, opened, uid, over) {
   return d;
 }
 
+// Note 588: who else has it open. Same small file the app keeps on the org: ids, a name and times only.
+const LIFE = 120;
+export const openFile = (uid) => `SBOpen-${uid.toUpperCase()}.json`;
+export const openNote = (uid, name, id) => ({ version: 1, by: uid.toUpperCase(), name: name || '', slips: { [id]: Date.now() / 1000 - APPLE } });
+/** Names of the others with this gradeslip open now. */
+export function othersOpen(notes, uid, id) {
+  const now = Date.now() / 1000 - APPLE;
+  return notes.filter((n) => n.by !== uid.toUpperCase() && n.slips && Math.abs(now - n.slips[id]) < LIFE).map((n) => n.name || 'Another IP').sort();
+}
+const list = (w) => (w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1]);
+export const openText = (w) => (w.length ? `${list(w)} ${w.length === 1 ? 'has' : 'have'} this gradeslip open. If you both save, both are kept as separate gradeslips.` : '');
+
 export function openSlip(file) {
   const orig = JSON.parse(new TextDecoder().decode(file.data));
   return { path: file.path, name: file.name, orig, draft: structuredClone(orig), dirty: false, tab: 'text', msg: '', ask: null };
@@ -160,9 +172,12 @@ export function slipEditor(ed, E) {
 
   const ask = ed.ask ? el('div', { class: 'm-card m-pad sl-ask', role: 'alert' }, el('p', {}, 'This gradeslip was changed on another device while you had it open. Which one do you want to keep?'),
     el('div', { class: 'row' }, el('button', { onclick: () => E.save(ed.ask) }, 'Keep what I typed here'), el('button', { class: 'secondary', onclick: () => E.reload() }, 'Use the other one'))) : '';
+  const open = el('p', { class: 'sl-open', role: 'alert' });
+  ed.showOpen = () => { open.textContent = openText(ed.others || []); open.hidden = !open.textContent; };
+  ed.showOpen();
   show();
   return el('section', { class: 'mirror slip' },
-    el('div', { class: 'sl-top' }, el('button', { class: 'm-back', onclick: () => E.back() }, '‹ Gradeslips'), el('div', { class: 'sl-save' }, status, saveBtn)),
+    el('div', { class: 'sl-top' }, el('button', { class: 'm-back', onclick: () => E.back() }, '‹ Gradeslips'), el('div', { class: 'sl-save' }, status, saveBtn)), open,
     el('header', { class: 'm-head' }, el('h1', { class: 'm-title' }, nameOf(d)), el('p', { class: 'm-made' }, titleOf(d))),
     ask, tabs.length > 1 ? mirror.seg(tabs, ed.tab, (k) => { ed.tab = k; E.redraw(); }) : '',
     el('div', {}, ed.tab === 'tasks' ? taskTab() : ed.tab === 'topics' ? topicTab() : textTab()),
