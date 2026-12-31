@@ -7,6 +7,7 @@ import { scrub, flightDataHeader } from './scrub.js';
 import { slidePPTX } from './slide289.js?v=19';
 import { makeMirror, icon, bar } from './mirror.js?v=26';
 import * as I from './ipad.js?v=38';
+import * as Slip from './slip.js?v=1';
 
 if (window.top !== window.self) throw new Error('framed');   // frame.js hides the page
 
@@ -297,7 +298,7 @@ function resendButton() {
 function showWho(name) {
   const who = el('span', { class: 'whoname' }, name);
   if (name !== S.email) who.title = S.email;
-  $('#who').replaceChildren(who, el('button', { class: 'link', onclick: () => sb.auth.signOut() }, 'Sign out'));
+  $('#who').replaceChildren(who, el('button', { class: 'link', onclick: () => { if (leaveSlip()) sb.auth.signOut(); } }, 'Sign out'));
 }
 async function loadMe() {
   const p = personal();
@@ -368,7 +369,10 @@ const appOf = (tab) => (FB_TABS.some((t) => t[0] === tab) ? 'fb' : 'sb');
 const ui = {};
 const mirror = makeMirror({ el, note, ui, redraw: () => { if (S.paint) S.paint(); } });
 
-function go(tab) { S.tab = tab; S.last[appOf(tab)] = tab; S.more = false; ui.person = ''; renderApp(); }
+function go(tab) {
+  if (!leaveSlip()) return;
+  S.tab = tab; S.last[appOf(tab)] = tab; S.more = false; ui.person = ''; renderApp();
+}
 
 function renderApp() {
   S.rendered = true;
@@ -1301,14 +1305,93 @@ async function viewCurrency() {
   mirrorPage('Currency', snap, 'StandsBoard', [searchBox('Name', () => ui.curQ, (v) => { ui.curQ = v; })], () => mirror.blocks(I.currency(snap.pages.currency, I.caser(snap.people)), { key: 'cur', keep: (r) => has(r, ui.curQ), filtering: !!ui.curQ }));
 }
 
+// ---- Unfinished gradeslips (note 587): the ones you started, edited here and saved back for the app ----
+
+/** False = stay: there is typing that isn't saved. */
+function leaveSlip() {
+  const e = ui.slip;
+  if (e && e.dirty && !confirm('Leave without saving? What you typed in this gradeslip is lost.')) return false;
+  ui.slip = null;
+  return true;
+}
+window.addEventListener('beforeunload', (e) => { if (ui.slip && ui.slip.dirty) e.preventDefault(); });
+
+async function loadSlips(fresh) {
+  if (S.cache.slips && !fresh) return S.cache.slips;
+  const uid = S.uid;
+  const out = [];
+  for (const f of await sideFiles(personal().id, 'SlipDraft-')) { try { out.push(Slip.openSlip(f)); } catch (_) { /* not readable */ } }
+  out.sort((a, b) => b.orig.saved - a.orig.saved);
+  if (uid === S.uid) S.cache.slips = out;
+  return out;
+}
+
+const slipTime = (d) => `${fmtDate(d)} ${fmtTime(d)}`;
+
+function slipList(list, q) {
+  const rows = list.map((x) => ({ x, t: Slip.nameOf(x.orig), s: [[`${Slip.titleOf(x.orig)}, saved ${slipTime(Slip.savedAt(x.orig))}`, 'dim']], r: ['Edit', 'accent'] })).filter((r) => has(r, q));
+  return rows.length ? mirror.blocks([{ k: 'sec', t: 'Not finished', rows, count: true }], { key: 'mydrafts', row: (r) => ({ page: true, onclick: async () => {
+    ui.slip = Slip.openSlip({ path: r.x.path, name: r.x.name, data: new TextEncoder().encode(JSON.stringify(r.x.orig)) });
+    drawSlip(); window.scrollTo(0, 0);
+    // The list can be a few minutes old: start from the newest copy.
+    const e = ui.slip;
+    const now = await slipNow(e).catch(() => undefined);
+    if (ui.slip !== e || e.dirty || now === undefined) return;
+    if (!now) { e.gone = e.bad = true; e.msg = 'Already logged or deleted'; } else if (Slip.revOf(now) !== Slip.revOf(e.orig)) { e.orig = now; e.draft = structuredClone(now); }
+    if (!e.dirty) drawSlip();
+  } }) }) : '';
+}
+
+/** The copy on the server now; null = logged or deleted. */
+async function slipNow(e) {
+  const b = personal().id;
+  const [r] = await bodies(b, [e.path]);
+  if (!r) return null;
+  return JSON.parse(new TextDecoder().decode((await C.open(r.data, S.keys[b])).data));
+}
+
+function drawSlip() {
+  const e = ui.slip;
+  if (!e) return;
+  const y = window.scrollY;
+  S.paint = drawSlip;
+  setMain(Slip.slipEditor(e, { el, mirror, fmt: slipTime, redraw: drawSlip, save: saveSlip,
+    back: () => { if (leaveSlip()) renderApp(); },
+    reload: () => { e.orig = e.ask; e.draft = structuredClone(e.ask); e.ask = null; e.dirty = e.bad = false; e.msg = ''; drawSlip(); } }));
+  window.scrollTo(0, y);
+}
+
+async function saveSlip(over) {
+  const e = ui.slip;
+  if (!e || e.busy || e.gone) return;
+  const b = personal().id;
+  e.busy = true; e.ask = null; e.msg = ''; e.bad = false;
+  $('#main').inert = true;   // nothing typed can be missed while it saves
+  drawSlip();
+  try {
+    const now = await slipNow(e);
+    if (!now) { e.gone = e.bad = true; e.msg = 'Already logged or deleted in the app, so it wasn\'t saved. Copy your text if you need it.'; return; }
+    if (Slip.revOf(now) !== Slip.revOf(over || e.orig)) { e.ask = now; e.msg = 'Not saved'; e.bad = true; return; }
+    if (now.web) e.draft.web = now.web;
+    const next = Slip.nextVersion(e.draft, e.orig, S.UID, over);
+    await putSide(b, e.name, new TextEncoder().encode(JSON.stringify(next)));
+    e.orig = next; e.draft = structuredClone(next); e.dirty = false;
+    delete S.cache.slips;
+  } catch (x) { e.msg = 'Couldn\'t save: ' + (x.message || x); e.bad = true; } finally { e.busy = false; $('#main').inert = false; if (ui.slip === e) drawSlip(); }
+}
+
 async function viewSlips() {
+  if (ui.slip) return drawSlip();
   const snap = await sbSnap('Gradeslips');
   if (!snap) return;
+  let list = [];
+  try { list = await loadSlips(!S.quiet); } catch (_) { /* the rest of the page still shows */ }
+  if (S.tab !== 'sb-slips' || ui.slip) return;
   if (!snap.pages) return viewSBSlips();
   const mine = ui.slips || 'mine';
   mirrorPage('Gradeslips', snap, 'StandsBoard', [mirror.seg([['mine', 'Mine'], ['all', 'All IPs']], mine, (k) => { ui.slips = k; renderApp(); }),
-    searchBox('Crewmember or evaluation', () => ui.slipQ, (v) => { ui.slipQ = v; })], () => mirror.blocks(I.slips(snap.pages.slips, I.caser(snap.people)),
-    { key: 'slips', filtering: true, keep: (r) => (mine === 'all' || r.mine) && has(r, ui.slipQ) }));
+    searchBox('Crewmember or evaluation', () => ui.slipQ, (v) => { ui.slipQ = v; })], () => [slipList(list, ui.slipQ), mirror.blocks(I.slips(snap.pages.slips, I.caser(snap.people)),
+    { key: 'slips', filtering: true, keep: (r) => (mine === 'all' || r.mine) && has(r, ui.slipQ) })]);
 }
 
 // Roster: tap a name for every requirement (dates and status only).
@@ -1674,7 +1757,7 @@ async function viewSBHelp() {
 // (same scroll). Uploads, unit flights and the flier are left alone so nothing you're doing gets reset.
 const STILL_TABS = new Set(['upload', 'upload-sb', 'push', 'flier', 'mfd']);
 setInterval(async () => {
-  if (!S.rendered || !S.uid || document.hidden || STILL_TABS.has(S.tab) || S.shownTab !== S.tab || !personal() || !S.keys[personal().id]) return;
+  if (!S.rendered || !S.uid || document.hidden || ui.slip || STILL_TABS.has(S.tab) || S.shownTab !== S.tab || !personal() || !S.keys[personal().id]) return;
   const name = appOf(S.tab) === 'fb' ? 'WebDash-FB.json' : 'WebDash-SB.json';
   const was = S.cache[name];
   const tab = S.tab;
